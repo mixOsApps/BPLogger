@@ -5,14 +5,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import androidx.core.graphics.toColorInt
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -31,18 +35,15 @@ import com.bplogger.app.ui.theme.BPRed
 import com.bplogger.app.ui.theme.BPYellow
 import com.bplogger.app.ui.medication.MedicationScreen
 import com.bplogger.app.ui.trends.TrendsScreen
-import androidx.lifecycle.lifecycleScope
-import com.bplogger.app.util.AppUpdateManager
-import kotlinx.coroutines.launch
 
 
-sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
-    object Log      : Screen("log",      "Log",      Icons.Default.MonitorHeart)
-    object Import   : Screen("import",   "Import",   Icons.Default.FileDownload)
-    object Sync     : Screen("sync",     "Sync",     Icons.Default.Sync)
-    object Trends   : Screen("trends",   "Trends",   Icons.Default.ShowChart)
-    object Settings : Screen("settings", "Settings", Icons.Default.Settings)
-    object Medication : Screen("medication", "Medication", Icons.Default.Medication)
+sealed class Screen(val route: String, @param:StringRes val label: Int, val icon: ImageVector) {
+    object Log        : Screen("log",        R.string.nav_log,        Icons.Default.MonitorHeart)
+    object Import     : Screen("import",     R.string.nav_import,     Icons.Default.FileDownload)
+    object Sync       : Screen("sync",       R.string.nav_sync,       Icons.Default.Sync)
+    object Trends     : Screen("trends",     R.string.nav_trends,     Icons.AutoMirrored.Filled.ShowChart)
+    object Settings   : Screen("settings",   R.string.nav_settings,   Icons.Default.Settings)
+    object Medication : Screen("medication", R.string.nav_medication, Icons.Default.Medication)
 }
 
 val bottomNavItems = listOf(
@@ -53,11 +54,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val openAddRecord = intent?.action == "com.bplogger.app.ACTION_ADD_RECORD"
-
-        // 🔄 Auto-check for app update on launch (respects 1-hour throttle)
-        lifecycleScope.launch {
-            AppUpdateManager.checkForUpdate(this@MainActivity, isManualCheck = false)
-        }
 
         setContent {
             val app = applicationContext as BpLoggerApplication
@@ -77,23 +73,23 @@ class MainActivity : ComponentActivity() {
                     statusBarStyle = if (isDark) {
                         // Dark mode: yellow TopAppBar → dark status bar icons on yellow
                         SystemBarStyle.light(
-                            android.graphics.Color.parseColor("#FFFBC02D"),
-                            android.graphics.Color.parseColor("#FFC49000")
+                            "#FFFBC02D".toColorInt(),
+                            "#FFC49000".toColorInt()
                         )
                     } else {
                         // Light mode: red TopAppBar → white status bar icons on red
                         SystemBarStyle.dark(
-                            android.graphics.Color.parseColor("#FFD32F2F")
+                            "#FFD32F2F".toColorInt()
                         )
                     },
                     navigationBarStyle = if (isDark) {
                         SystemBarStyle.dark(
-                            android.graphics.Color.parseColor("#FF121212")
+                            "#FF121212".toColorInt()
                         )
                     } else {
                         SystemBarStyle.light(
-                            android.graphics.Color.parseColor("#FFF5F5F5"),
-                            android.graphics.Color.parseColor("#FF1A1A1A")
+                            "#FFF5F5F5".toColorInt(),
+                            "#FF1A1A1A".toColorInt()
                         )
                     }
                 )
@@ -127,7 +123,7 @@ fun BPLoggerApp(openAddRecord: Boolean = false) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("BP Logger") },
+                title = { Text(stringResource(R.string.app_name)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = if (isDark) BPYellow else BPRed,
                     titleContentColor = if (isDark)
@@ -145,9 +141,10 @@ fun BPLoggerApp(openAddRecord: Boolean = false) {
             NavigationBar {
                 val accentColor = if (isDark) BPYellow else BPRed
                 bottomNavItems.forEach { screen ->
+                    val label = stringResource(screen.label)
                     NavigationBarItem(
-                        icon = { Icon(screen.icon, contentDescription = screen.label) },
-                        label = { Text(screen.label) },
+                        icon = { Icon(screen.icon, contentDescription = label) },
+                        label = { Text(label) },
                         selected = currentDestination?.hierarchy?.any { it.route == screen.route } == true,
                         onClick = {
                             navController.navigate(screen.route) {

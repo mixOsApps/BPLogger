@@ -2,8 +2,7 @@ package com.bplogger.app.data.sync
 
 import android.content.Context
 import com.bplogger.app.data.db.BpRecord
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
-import com.google.api.client.extensions.android.http.AndroidHttp
+import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.sheets.v4.Sheets
@@ -15,12 +14,17 @@ import java.util.Collections
 
 class GoogleSheetsManager(private val context: Context) {
 
-    private fun getSheetsService(account: GoogleSignInAccount): Sheets {
+    /**
+     * [accountName] is the Google address the user signed in with. The OAuth grant itself is
+     * obtained by [GoogleAuthManager]; this only needs to know which account to mint a token
+     * for, which is also why an account carried over from the old sign-in still works.
+     */
+    private fun getSheetsService(accountName: String): Sheets {
         val credential = GoogleAccountCredential.usingOAuth2(
             context, Collections.singleton(SheetsScopes.SPREADSHEETS)
-        ).setSelectedAccount(account.account)
+        ).setSelectedAccountName(accountName)
 
-        val transport = AndroidHttp.newCompatibleTransport()
+        val transport = NetHttpTransport()
         val jsonFactory = GsonFactory.getDefaultInstance()
 
         return Sheets.Builder(transport, jsonFactory, credential)
@@ -28,8 +32,8 @@ class GoogleSheetsManager(private val context: Context) {
             .build()
     }
 
-    suspend fun getOrCreateSpreadsheetId(account: GoogleSignInAccount): String? = withContext(Dispatchers.IO) {
-        val service = getSheetsService(account)
+    suspend fun getOrCreateSpreadsheetId(accountName: String): String? = withContext(Dispatchers.IO) {
+        val service = getSheetsService(accountName)
         // For simplicity, we'll ask the user to provide the ID or search for it.
         // But searching requires Drive API which is another scope.
         // Let's assume for now we might need the ID or we can try to find it if we add Drive scope.
@@ -40,8 +44,8 @@ class GoogleSheetsManager(private val context: Context) {
         null 
     }
 
-    suspend fun createSpreadsheet(account: GoogleSignInAccount): String = withContext(Dispatchers.IO) {
-        val service = getSheetsService(account)
+    suspend fun createSpreadsheet(accountName: String): String = withContext(Dispatchers.IO) {
+        val service = getSheetsService(accountName)
         val spreadsheet = com.google.api.services.sheets.v4.model.Spreadsheet()
             .setProperties(com.google.api.services.sheets.v4.model.SpreadsheetProperties().setTitle("BPLogger_Data"))
         
@@ -58,8 +62,8 @@ class GoogleSheetsManager(private val context: Context) {
         result.spreadsheetId
     }
 
-    suspend fun fetchExistingIds(account: GoogleSignInAccount, spreadsheetId: String): Set<String> = withContext(Dispatchers.IO) {
-        val service = getSheetsService(account)
+    suspend fun fetchExistingIds(accountName: String, spreadsheetId: String): Set<String> = withContext(Dispatchers.IO) {
+        val service = getSheetsService(accountName)
         val range = "Sheet1!A2:A" // Read ID column
         try {
             val response = service.spreadsheets().values()
@@ -72,8 +76,8 @@ class GoogleSheetsManager(private val context: Context) {
         }
     }
 
-    suspend fun pushRecords(account: GoogleSignInAccount, spreadsheetId: String, records: List<BpRecord>) = withContext(Dispatchers.IO) {
-        val service = getSheetsService(account)
+    suspend fun pushRecords(accountName: String, spreadsheetId: String, records: List<BpRecord>) = withContext(Dispatchers.IO) {
+        val service = getSheetsService(accountName)
         val values = records.map { record ->
             listOf(
                 record.id,
@@ -94,8 +98,8 @@ class GoogleSheetsManager(private val context: Context) {
             .execute()
     }
 
-    suspend fun fetchAllRecords(account: GoogleSignInAccount, spreadsheetId: String): List<BpRecord> = withContext(Dispatchers.IO) {
-        val service = getSheetsService(account)
+    suspend fun fetchAllRecords(accountName: String, spreadsheetId: String): List<BpRecord> = withContext(Dispatchers.IO) {
+        val service = getSheetsService(accountName)
         val range = "Sheet1!A2:I"
         try {
             val response = service.spreadsheets().values()
@@ -129,7 +133,7 @@ class GoogleSheetsManager(private val context: Context) {
     // Deleting by ID in Sheets is tricky without Drive or complex batch updates.
     // For now, let's keep it simple: we might not delete from sheet to avoid complex row matching.
     // Or we could implement a basic row matching.
-    suspend fun deleteRecords(account: GoogleSignInAccount, spreadsheetId: String, ids: List<String>) = withContext(Dispatchers.IO) {
+    suspend fun deleteRecords(accountName: String, spreadsheetId: String, ids: List<String>) = withContext(Dispatchers.IO) {
         // Implementation of deletion from Google Sheets involves:
         // 1. Fetching all data with row indexes
         // 2. Identifying rows to delete

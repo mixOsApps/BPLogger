@@ -50,14 +50,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bplogger.app.R
 import com.bplogger.app.data.db.BpRecord
 import com.bplogger.app.domain.model.BpCategory
 import com.bplogger.app.domain.model.BpClassifier
@@ -91,12 +94,15 @@ fun HomeScreen(
 
     val accent = MaterialTheme.accentColor
 
+    val deletedMessage = stringResource(R.string.home_record_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+
     // Show undo snackbar when a record is deleted (3 second delay)
     LaunchedEffect(deletedRecord) {
         if (deletedRecord != null) {
             val result = snackbarHostState.showSnackbar(
-                message = "Record deleted",
-                actionLabel = "Undo",
+                message = deletedMessage,
+                actionLabel = undoLabel,
                 duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -115,7 +121,7 @@ fun HomeScreen(
                 containerColor = accent,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Record")
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.home_add_record))
             }
         }
     ) { padding ->
@@ -135,12 +141,12 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        "No records yet",
+                        stringResource(R.string.home_empty_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                     )
                     Text(
-                        "Tap + to add your first reading",
+                        stringResource(R.string.home_empty_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                     )
@@ -161,7 +167,7 @@ fun HomeScreen(
                         FilterChip(
                             selected = selectedFilter == null,
                             onClick = { viewModel.setFilter(null) },
-                            label = { Text("All") },
+                            label = { Text(stringResource(R.string.home_filter_all)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent.copy(alpha = 0.15f),
                                 selectedLabelColor = accent
@@ -248,7 +254,7 @@ fun SwipeToDeleteRecord(
                 ) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(R.string.action_delete),
                         tint = Color.White,
                         modifier = Modifier.size(28.dp)
                     )
@@ -290,8 +296,8 @@ fun SwipeToDeleteRecord(
 @Composable
 fun BpRecordCard(record: BpRecord, onClick: () -> Unit) {
     val category = BpClassifier.classify(record.systolic, record.diastolic)
-    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd MMM yyyy", LocalLocale.current.platformLocale)
+    val timeFormat = SimpleDateFormat("HH:mm", LocalLocale.current.platformLocale)
     val date = Date(record.timestamp)
 
     Card(
@@ -330,7 +336,7 @@ fun BpRecordCard(record: BpRecord, onClick: () -> Unit) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "mmHg",
+                        stringResource(R.string.unit_mmhg),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                         modifier = Modifier.padding(bottom = 2.dp)
@@ -345,7 +351,7 @@ fun BpRecordCard(record: BpRecord, onClick: () -> Unit) {
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        "${record.heartRate} bpm",
+                        stringResource(R.string.home_heart_rate_bpm, record.heartRate),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -353,8 +359,10 @@ fun BpRecordCard(record: BpRecord, onClick: () -> Unit) {
                 if (record.weight != null || record.spO2 != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val extras = listOfNotNull(
-                            record.weight?.let { "${"%.1f".format(it)} kg" },
-                            record.spO2?.let { "$it% SpO2" }
+                            record.weight?.let {
+                                stringResource(R.string.home_weight_kg, "%.1f".format(it))
+                            },
+                            record.spO2?.let { stringResource(R.string.home_spo2_percent, it) }
                         ).joinToString(" | ")
                         Text(
                             extras,

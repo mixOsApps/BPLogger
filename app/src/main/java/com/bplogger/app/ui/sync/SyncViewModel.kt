@@ -1,18 +1,17 @@
 package com.bplogger.app.ui.sync
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.bplogger.app.R
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.SettingsRepository
+import com.bplogger.app.data.sync.GoogleAuthManager
 import com.bplogger.app.data.sync.GoogleSheetsManager
 import com.bplogger.app.data.sync.SyncStatusManager
-import com.google.android.gms.auth.api.signin.GoogleSignIn
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
-import com.google.android.gms.auth.api.signin.GoogleSignInClient
-import com.google.android.gms.auth.api.signin.GoogleSignInOptions
-import com.google.api.services.sheets.v4.SheetsScopes
-import com.google.android.gms.common.api.Scope
+import com.google.api.client.googleapis.extensions.android.gms.auth.UserRecoverableAuthIOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -25,6 +24,8 @@ sealed class SyncStatus {
 }
 
 class SyncViewModel(
+    /** Application context — held only to resolve user-facing strings. */
+    private val appContext: Context,
     private val bpRepository: BpRepository,
     private val settingsRepository: SettingsRepository,
     private val googleSheetsManager: GoogleSheetsManager
@@ -43,83 +44,159 @@ class SyncViewModel(
         bpRepository, settingsRepository, googleSheetsManager
     )
 
-    private val _googleAccount = MutableStateFlow<GoogleSignInAccount?>(null)
-    val googleAccount: StateFlow<GoogleSignInAccount?> = _googleAccount
+    /**
+     * The signed-in Google address, or null. This is read straight from settings, so an account
+     * saved by the old GoogleSignIn flow carries over across the upgrade without a new sign-in.
+     */
+    val googleAccount: StateFlow<String?> = settingsRepository.settings
+        .map { it.googleAccountEmail }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    fun checkSignedInAccount(context: Context) {
-        _googleAccount.value = GoogleSignIn.getLastSignedInAccount(context)
-    }
+    /** Set when only the user can restore Sheets access — see [SettingsRepository]. */
+    val needsReauth: StateFlow<Boolean> = settingsRepository.settings
+        .map { it.syncNeedsReauth }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    fun getGoogleSignInClient(context: Context): GoogleSignInClient {
-        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
-            .requestEmail()
-            .requestScopes(Scope(SheetsScopes.SPREADSHEETS))
-            .build()
-        return GoogleSignIn.getClient(context, gso)
-    }
+    /** Non-null while a Google consent screen is waiting to be launched. */
+    private val _consentRequest = MutableStateFlow<PendingIntent?>(null)
+    val consentRequest: StateFlow<PendingIntent?> = _consentRequest
 
-    fun onSignInSuccess(account: GoogleSignInAccount) {
-        _googleAccount.value = account
+    /**
+     * Signs in and authorizes Sheets in one go. [activityContext] must be an Activity context:
+     * both steps can show UI.
+     */
+    fun signIn(activityContext: Context) {
         viewModelScope.launch {
-            settingsRepository.updateGoogleAccount(account.email, settings.value?.googleSpreadsheetId)
-        }
-    }
+            when (val result = GoogleAuthManager.signIn(activityContext)) {
+                is GoogleAuthManager.SignInResult.Success ->
+                    authorize(activityContext, result.accountName)
 
-    fun onSignInError(message: String) {
-        _syncStatus.value = SyncStatus.Error(message)
-    }
+                GoogleAuthManager.SignInResult.Cancelled -> Unit
 
-    fun signOut(context: Context) {
-        getGoogleSignInClient(context).signOut().addOnCompleteListener {
-            _googleAccount.value = null
-            viewModelScope.launch {
-                settingsRepository.updateGoogleAccount(null, null)
+                GoogleAuthManager.SignInResult.NotConfigured ->
+                    _syncStatus.value =
+                        SyncStatus.Error(appContext.getString(R.string.sync_error_not_configured))
+
+                is GoogleAuthManager.SignInResult.Failure ->
+                    _syncStatus.value = SyncStatus.Error(result.message)
             }
         }
     }
 
+    private suspend fun authorize(context: Context, accountName: String) {
+        when (val auth = GoogleAuthManager.authorizeSheets(context, accountName)) {
+            is GoogleAuthManager.AuthorizationResult.Granted -> onAuthorized(accountName)
+
+            is GoogleAuthManager.AuthorizationResult.ConsentRequired -> {
+                pendingAccountName = accountName
+                _consentRequest.value = auth.pendingIntent
+            }
+
+            is GoogleAuthManager.AuthorizationResult.Failure ->
+                _syncStatus.value = SyncStatus.Error(auth.message)
+        }
+    }
+
+    /** The account waiting on the consent screen launched from [consentRequest]. */
+    private var pendingAccountName: String? = null
+
+    fun onConsentLaunched() {
+        _consentRequest.value = null
+    }
+
+    fun onConsentResult(context: Context, data: Intent?) {
+        val accountName = pendingAccountName ?: return
+        pendingAccountName = null
+        viewModelScope.launch {
+            if (GoogleAuthManager.authorizationResultFromIntent(context, data)) {
+                onAuthorized(accountName)
+            } else {
+                _syncStatus.value =
+                    SyncStatus.Error(appContext.getString(R.string.sync_error_scope_denied))
+            }
+        }
+    }
+
+    private suspend fun onAuthorized(accountName: String) {
+        settingsRepository.updateGoogleAccount(accountName, settings.value?.googleSpreadsheetId)
+        settingsRepository.updateSyncNeedsReauth(false)
+        _syncStatus.value = SyncStatus.Idle
+    }
+
+    fun signOut(context: Context) {
+        viewModelScope.launch {
+            GoogleAuthManager.signOut(context)
+            settingsRepository.updateGoogleAccount(null, null)
+            settingsRepository.updateSyncNeedsReauth(false)
+            _syncStatus.value = SyncStatus.Idle
+        }
+    }
+
     fun manualSync() {
-        val account = _googleAccount.value
-        if (account == null) {
-            _syncStatus.value = SyncStatus.Error("Please sign in with Google first")
+        val accountName = googleAccount.value
+        if (accountName.isNullOrBlank()) {
+            _syncStatus.value =
+                SyncStatus.Error(appContext.getString(R.string.sync_error_sign_in_first))
             return
         }
 
         viewModelScope.launch(Dispatchers.IO) {
             if (syncStatusManager.isSyncInProgress()) {
-                _syncStatus.value = SyncStatus.Syncing("Sync already in progress...")
+                _syncStatus.value =
+                    SyncStatus.Syncing(appContext.getString(R.string.sync_status_in_progress))
                 return@launch
             }
 
-            _syncStatus.value = SyncStatus.Syncing("Starting sync...")
+            _syncStatus.value =
+                SyncStatus.Syncing(appContext.getString(R.string.sync_status_starting))
 
             try {
-                syncStatusManager.startInlineSync(account) { message ->
+                syncStatusManager.startInlineSync(accountName) { message ->
                     _syncStatus.value = SyncStatus.Syncing(message)
                 }
-                _syncStatus.value = SyncStatus.Success("Sync completed successfully!")
+                settingsRepository.updateSyncNeedsReauth(false)
+                _syncStatus.value =
+                    SyncStatus.Success(appContext.getString(R.string.sync_status_complete))
+            } catch (e: UserRecoverableAuthIOException) {
+                settingsRepository.updateSyncNeedsReauth(true)
+                _syncStatus.value =
+                    SyncStatus.Error(appContext.getString(R.string.sync_error_expired))
             } catch (e: Exception) {
-                _syncStatus.value = SyncStatus.Error("Sync failed: ${e.message}")
+                _syncStatus.value = SyncStatus.Error(
+                    appContext.getString(R.string.sync_error_failed, e.message.orEmpty())
+                )
             }
         }
     }
 
     fun restoreFromSheet() {
-        val account = _googleAccount.value
-        if (account == null) {
-            _syncStatus.value = SyncStatus.Error("Please sign in with Google first")
+        val accountName = googleAccount.value
+        if (accountName.isNullOrBlank()) {
+            _syncStatus.value =
+                SyncStatus.Error(appContext.getString(R.string.sync_error_sign_in_first))
             return
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            _syncStatus.value = SyncStatus.Syncing("Restoring data...")
+            _syncStatus.value =
+                SyncStatus.Syncing(appContext.getString(R.string.sync_status_restoring))
             try {
-                val (newCount, skippedCount) = syncStatusManager.restoreFromSheet(account) { message ->
+                val (newCount, skippedCount) = syncStatusManager.restoreFromSheet(accountName) { message ->
                     _syncStatus.value = SyncStatus.Syncing(message)
                 }
-                _syncStatus.value = SyncStatus.Success("Restored $newCount records ($skippedCount already existed)")
+                _syncStatus.value = SyncStatus.Success(
+                    appContext.resources.getQuantityString(
+                        R.plurals.sync_restore_result, newCount, newCount, skippedCount
+                    )
+                )
+            } catch (e: UserRecoverableAuthIOException) {
+                settingsRepository.updateSyncNeedsReauth(true)
+                _syncStatus.value =
+                    SyncStatus.Error(appContext.getString(R.string.sync_error_expired))
             } catch (e: Exception) {
-                _syncStatus.value = SyncStatus.Error("Restore failed: ${e.message}")
+                _syncStatus.value = SyncStatus.Error(
+                    appContext.getString(R.string.sync_error_restore_failed, e.message.orEmpty())
+                )
             }
         }
     }

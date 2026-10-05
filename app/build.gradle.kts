@@ -1,24 +1,63 @@
 import java.util.Properties
+import java.io.FileInputStream
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
 
+
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+
 android {
     namespace = "com.bplogger.app"
-    compileSdk = 35
+    compileSdk = 37
+
+    // Only register the release signing config when local.properties actually points at a
+    // readable keystore, so clones/CI without the key can still run `assembleDebug` and `lint`.
+    val releaseKeystore = localProperties.getProperty("KEYSTORE_FILE")?.let { file(it) }
+    val canSignRelease = releaseKeystore?.exists() == true
+
+    signingConfigs {
+        if (canSignRelease) {
+            create("release") {
+                storeFile = releaseKeystore
+                storePassword = localProperties.getProperty("KEYSTORE_PASSWORD")
+                keyAlias = localProperties.getProperty("KEY_ALIAS")
+                keyPassword = localProperties.getProperty("KEY_PASSWORD")
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "com.bplogger.app"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 13
-        versionName = "2.0.0"
+        targetSdk = 37
+        versionCode = 15
+        versionName = "2.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Credential Manager's Google sign-in needs an OAuth *Web* client ID; the Android
+        // OAuth client that backs AuthorizationClient is not enough on its own. Keep it out
+        // of version control by putting GOOGLE_WEB_CLIENT_ID=<id> in local.properties.
+        buildConfigField(
+            "String",
+            "GOOGLE_WEB_CLIENT_ID",
+            "\"" + localProperties.getProperty("GOOGLE_WEB_CLIENT_ID").orEmpty() + "\""
+        )
+        
+        // Room schema export location
+        ksp {
+            arg("room.schemaLocation", "$projectDir/schemas")
+        }
     }
+
+
 
     buildTypes {
         getByName("release") {
@@ -28,19 +67,30 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            
-            val props = Properties()
-            val propFile = rootProject.file("local.properties")
-            if (propFile.exists()) {
-                props.load(propFile.inputStream())
-                signingConfig = signingConfigs.create("release") {
-                    storeFile = rootProject.file("keystore")
-                    storePassword = props.getProperty("keystore.password")
-                    keyAlias = props.getProperty("key.alias")
-                    keyPassword = props.getProperty("key.password")
-                }
+            // Regression guard: without this the release APK/AAB comes out unsigned.
+            if (canSignRelease) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+    }
+
+    lint {
+        abortOnError = true
+        checkDependencies = true
+        checkReleaseBuilds = true
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    // MigrationTestHelper loads the exported Room schemas from the test APK's assets.
+    sourceSets.getByName("androidTest") {
+        assets.directories.add("$projectDir/schemas")
     }
 
     compileOptions {
@@ -48,12 +98,16 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // Play requires an App Bundle; keep every split on so per-device downloads stay small.
+    bundle {
+        language { enableSplit = true }
+        density { enableSplit = true }
+        abi { enableSplit = true }
     }
 
     packaging {
@@ -70,7 +124,22 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
+    constraints {
+        // room-testing parses the exported schemas with kotlinx-serialization and is compiled
+        // against 1.8.x, where GeneratedSerializer.typeParametersSerializers() has a default
+        // implementation. AGP's consistent resolution pins the androidTest classpath to whatever
+        // the app resolves, and lifecycle drags in 1.7.3 — which declares that method abstract,
+        // so every MigrationTest dies with AbstractMethodError. Raise the floor here.
+        implementation(libs.kotlinx.serialization.core)
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -98,7 +167,7 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.view)
 
-    // ML Kit OCR
+    // ML Kit OCR (Play-delivered model, see libs.versions.toml)
     implementation(libs.mlkit.text.recognition)
 
     // Glance Widget
@@ -111,11 +180,13 @@ dependencies {
     // Charts
     implementation(libs.vico.compose.m3)
 
-    // OkHttp
-    implementation(libs.okhttp)
-    implementation(libs.okhttp.logging.interceptor)
+    // Ships the baseline profile AGP generates
+    implementation(libs.androidx.profileinstaller)
 
-    // Google Sign-In and Sheets API
+    // Google auth and Sheets API
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
     implementation(libs.google.play.services.auth)
     implementation(libs.google.api.client.android) {
         exclude(group = "org.apache.httpcomponents")
@@ -124,11 +195,24 @@ dependencies {
         exclude(group = "org.apache.httpcomponents")
     }
     implementation(libs.google.http.client.gson)
-    implementation("com.google.http-client:google-http-client-android:1.43.3")
+    implementation(libs.google.http.client.android)
 
     // Coroutines
     implementation(libs.coroutines.android)
 
     // DataStore
     implementation(libs.datastore.preferences)
+
+    // Unit tests
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
+
+    // Instrumented tests
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.espresso.core)
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.room.testing)
+    androidTestImplementation(libs.work.testing)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

@@ -1,26 +1,336 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">BP Logger</string>
-    <string name="widget_description">Shows your latest blood pressure reading and provides quick access to log a new reading.</string>
 
-    <!-- App Update Strings -->
-    <string name="update_dialog_title">Update Available</string>
-    <string name="update_dialog_message">A new version (%1$s) is available. \n\nRelease notes:\n%2$s</string>
-    <string name="update_now">Update Now</string>
-    <string name="update_later">Later</string>
-    <string name="update_exit_app">Exit App</string>
-    <string name="update_downloading_title">Downloading Update</string>
-    <string name="update_download_progress">Downloading... %.1fMB / %.1fMB</string>
-    <string name="update_install_failed_title">Install Failed</string>
-    <string name="update_install_failed_message">Could not install the update. You can find the downloaded APK at: %1$s</string>
-    <string name="ok">OK</string>
-    <string name="update_up_to_date_title">Up to Date</string>
-    <string name="update_up_to_date_message">You are on the latest version (%1$s).</string>
-    <string name="update_download_failed_title">Download Failed</string>
-    <string name="update_download_failed_message">The download failed. Please check your internet connection and try again.</string>
-    <string name="update_retry">Retry</string>
-    <string name="update_check_failed_title">Update Check Failed</string>
-    <string name="update_check_failed_message">Could not connect to the server to check for updates. Please check your internet connection.</string>
-    <string name="settings_check_for_update">Check for Updates</string>
+    <!-- ══ App ══════════════════════════════════════════════════════════════ -->
+    <string name="app_name">BP Logger</string>
     <string name="settings_app_version">BP Logger v%1$s</string>
+    <string name="widget_preview_label">BP</string>
+    <string name="widget_description">Shows your latest blood pressure reading and provides quick access to log a new reading.</string>
+    <string name="widget_button_line1">BP</string>
+    <string name="widget_button_line2">Logger</string>
+
+    <!-- ══ Navigation ═══════════════════════════════════════════════════════ -->
+    <string name="nav_log">Log</string>
+    <string name="nav_import">Import</string>
+    <string name="nav_sync">Sync</string>
+    <string name="nav_trends">Trends</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_medication">Medication</string>
+
+    <!-- ══ Shared actions and units ═════════════════════════════════════════ -->
+    <string name="action_add">Add</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_generate">Generate</string>
+    <string name="action_save">Save</string>
+    <string name="action_set">Set</string>
+    <string name="action_undo">Undo</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_percent" translatable="false">%</string>
+    <string name="time_am">AM</string>
+    <string name="time_pm">PM</string>
+
+    <!-- ══ Home / log ═══════════════════════════════════════════════════════ -->
+    <string name="home_add_record">Add Record</string>
+    <string name="home_record_deleted">Record deleted</string>
+    <string name="home_empty_title">No records yet</string>
+    <string name="home_empty_hint">Tap + to add your first reading</string>
+    <string name="home_filter_all">All</string>
+    <!-- 1: heart rate in beats per minute -->
+    <string name="home_heart_rate_bpm">%1$d bpm</string>
+    <!-- 1: weight, already formatted to one decimal place -->
+    <string name="home_weight_kg">%1$s kg</string>
+    <!-- 1: blood-oxygen saturation percentage -->
+    <string name="home_spo2_percent">%1$d%% SpO2</string>
+    <string name="home_spo2_value_percent">%1$d%%</string>
+
+    <!-- ══ Add / edit record dialog ═════════════════════════════════════════ -->
+    <string name="record_dialog_title_add">Add BP Record</string>
+    <string name="record_dialog_title_edit">Edit Record</string>
+    <string name="record_field_date">Date</string>
+    <string name="record_field_time">Time</string>
+    <string name="record_field_systolic">Systolic</string>
+    <string name="record_field_diastolic">Diastolic</string>
+    <string name="record_field_heart_rate">Heart Rate</string>
+    <string name="record_field_weight">Weight</string>
+    <string name="record_field_spo2">SpO2</string>
+    <string name="record_field_notes">Notes (optional)</string>
+    <string name="record_field_required">Required</string>
+    <string name="record_hint_bpm_optional">bpm (optional)</string>
+
+    <!-- ══ Import ═══════════════════════════════════════════════════════════ -->
+    <string name="import_manual">Manual Import</string>
+    <string name="import_camera">Camera Import</string>
+    <string name="import_records_saved">Records saved</string>
+    <string name="import_no_valid_records">No valid records found from capture.</string>
+    <plurals name="import_review_title">
+        <item quantity="one">Review Captured Records (%1$d)</item>
+        <item quantity="other">Review Captured Records (%1$d)</item>
+    </plurals>
+    <!-- 1: the year the user picked for this batch -->
+    <string name="import_review_subtitle">Year: %1$d — Edit fields as needed, then Save.</string>
+    <string name="import_col_sys">Sys</string>
+    <string name="import_col_dia">Dia</string>
+    <string name="import_col_pul">Pul</string>
+    <string name="import_col_pulse">Pulse</string>
+    <string name="import_remove_row">Remove row</string>
+    <string name="import_add_row">Add another record</string>
+    <string name="import_field_date_time">Date Time</string>
+    <string name="import_nothing_to_save">No records to save</string>
+    <string name="import_missing_fields">Date, time, systolic, and diastolic are required for each row</string>
+    <!-- 1: number of rows about to be saved -->
+    <string name="import_save_count">Save (%1$d)</string>
+    <string name="import_year_title">Set Year for Captured Records</string>
+    <string name="import_year_body">All records in this batch will use the selected year.</string>
+    <string name="import_capture_hint">Capture printed BP records</string>
+    <string name="import_capture">Capture</string>
+    <string name="import_processing">Processing…</string>
+    <string name="import_no_records_found">No records found. Try again.</string>
+    <string name="import_capture_failed">Failed to capture. Try again.</string>
+    <string name="import_camera_permission">Camera permission is required to scan records.</string>
+    <string name="import_grant_permission">Grant Permission</string>
+    <string name="import_ocr_unavailable_title">Text recognition isn\'t ready</string>
+    <string name="import_no_valid_to_save">No valid records to save</string>
+    <plurals name="import_records_saved_count">
+        <item quantity="one">%1$d record saved</item>
+        <item quantity="other">%1$d records saved</item>
+    </plurals>
+    <!-- 1: the underlying error message -->
+    <string name="import_save_failed">Save failed: %1$s</string>
+    <string name="import_ocr_unavailable_body">Google Play services downloads the scanner the first time it is needed. Connect to the internet and try again in a moment, or use Manual Import instead.</string>
+
+    <!-- ══ Medications ══════════════════════════════════════════════════════ -->
+    <string name="medication_title">Medications</string>
+    <string name="medication_subtitle">Track your medications to see them alongside BP readings.</string>
+    <string name="medication_add">Add Medication</string>
+    <string name="medication_deleted">Medication deleted</string>
+    <string name="medication_empty_title">No medications yet</string>
+    <string name="medication_empty_hint">Tap + to add your first medication</string>
+    <!-- 1: dosage, 2: how often it is taken -->
+    <string name="medication_dosage_frequency">%1$s - %2$s</string>
+    <!-- 1: start date -->
+    <string name="medication_started">Started: %1$s</string>
+    <!-- 1: start date, 2: end date -->
+    <string name="medication_started_range">Started: %1$s - %2$s</string>
+    <string name="medication_dialog_title_add">Add Medication</string>
+    <string name="medication_dialog_title_edit">Edit Medication</string>
+    <string name="medication_field_name">Medication Name</string>
+    <string name="medication_hint_name">e.g. Amlodipine</string>
+    <string name="medication_field_dosage">Dosage</string>
+    <string name="medication_hint_dosage">e.g. 5mg</string>
+    <string name="medication_field_frequency">Frequency</string>
+    <string name="medication_field_start_date">Start Date</string>
+    <string name="medication_field_end_date">End Date</string>
+    <string name="medication_hint_optional">Optional</string>
+    <string name="medication_frequency_daily">Daily</string>
+    <string name="medication_frequency_twice_daily">Twice Daily</string>
+    <string name="medication_frequency_weekly">Weekly</string>
+    <string name="medication_frequency_as_needed">As Needed</string>
+
+    <!-- ══ Trends ═══════════════════════════════════════════════════════════ -->
+    <string name="trends_title">BP Trends</string>
+    <string name="trends_alert_title">High Blood Pressure Alert</string>
+    <string name="trends_alert_body">Recent readings exceed your alert thresholds. Please consult your doctor.</string>
+    <string name="trends_no_data">No data for selected range</string>
+    <plurals name="trends_summary_title">
+        <item quantity="one">Summary (%1$d record)</item>
+        <item quantity="other">Summary (%1$d records)</item>
+    </plurals>
+    <string name="trends_stat_avg_sys">Avg SYS</string>
+    <string name="trends_stat_avg_dia">Avg DIA</string>
+    <string name="trends_stat_avg_hr">Avg HR</string>
+    <string name="trends_stat_max_sys">Max SYS</string>
+    <string name="trends_stat_min_sys">Min SYS</string>
+    <string name="trends_stat_high_alerts">High Alerts</string>
+    <string name="trends_stat_avg_weight">Avg Weight</string>
+    <string name="trends_stat_avg_spo2">Avg SpO2</string>
+    <!-- 1: systolic threshold, 2: diastolic threshold -->
+    <string name="trends_threshold_info">Alert thresholds: SYS ≥ %1$d or DIA ≥ %2$d mmHg. Configure in Settings.</string>
+    <string name="trends_date_range">Date Range</string>
+    <!-- 1: start date, 2: end date -->
+    <string name="trends_date_range_value">%1$s → %2$s</string>
+    <string name="trends_range_7d">7D</string>
+    <string name="trends_range_30d">30D</string>
+    <string name="trends_range_90d">90D</string>
+    <string name="trends_range_1y">1Y</string>
+
+    <!-- ══ Sync ═════════════════════════════════════════════════════════════ -->
+    <string name="sync_title">Google Sheets Sync</string>
+    <string name="sync_account_section">Google Account</string>
+    <string name="sync_not_signed_in">Not signed in. Sign in to sync your data with Google Sheets.</string>
+    <string name="sync_sign_in">Sign in with Google</string>
+    <string name="sync_sign_in_again">Sign in again</string>
+    <string name="sync_sign_out">Sign Out</string>
+    <string name="sync_reauth_banner">Google access expired. Sign in again to resume syncing.</string>
+    <string name="sync_never">Never</string>
+    <!-- 1: when the last sync finished -->
+    <string name="sync_last_synced">Last synced: %1$s</string>
+    <string name="sync_now">Sync Now</string>
+    <string name="sync_restore">Restore from Cloud</string>
+    <string name="sync_how_title">How Sync Works</string>
+    <string name="sync_how_body">Your data is synced directly to a private Google Sheet named \'BPLogger_Data\' in your Google Drive. This avoids using any third-party scripts and keeps your data entirely within your Google account.</string>
+    <string name="sync_testers_title">Authorized Testers</string>
+    <string name="sync_testers_body">To use the Google Sync function, your email must be added to the developer\'s authorized list.</string>
+    <string name="sync_testers_prompt">Send your email to the developer:</string>
+    <string name="sync_testers_contact" translatable="false">WhatsApp: 0572742826\nEmail: micorouell@yahoo.com</string>
+
+    <string name="sync_error_not_configured">Google sign-in is not configured in this build. Set GOOGLE_WEB_CLIENT_ID in local.properties and rebuild.</string>
+    <string name="sync_error_unexpected_credential">Sign-in returned an unexpected credential type.</string>
+    <string name="sync_error_no_address">Google returned an account with no address.</string>
+    <string name="sync_error_sign_in_generic">Sign-in failed.</string>
+    <string name="sync_error_authorize">Could not authorize Google Sheets access.</string>
+    <string name="sync_error_sign_in_first">Please sign in with Google first</string>
+    <string name="sync_error_scope_denied">Google Sheets access was not granted. Sync is off.</string>
+    <string name="sync_error_expired">Google access expired. Please sign in again.</string>
+    <!-- 1: the underlying error message -->
+    <string name="sync_error_failed">Sync failed: %1$s</string>
+    <string name="sync_error_restore_failed">Restore failed: %1$s</string>
+    <string name="sync_status_starting">Starting sync…</string>
+    <string name="sync_status_in_progress">Sync already in progress…</string>
+    <string name="sync_status_complete">Sync completed successfully!</string>
+    <string name="sync_status_restoring">Restoring data…</string>
+    <!-- 1: records added, 2: records that were already present -->
+    <plurals name="sync_restore_result">
+        <item quantity="one">Restored %1$d record (%2$d already existed)</item>
+        <item quantity="other">Restored %1$d records (%2$d already existed)</item>
+    </plurals>
+
+    <!-- ══ Settings ═════════════════════════════════════════════════════════ -->
+    <string name="settings_alerts_title">Alert Thresholds</string>
+    <string name="settings_alerts_description">Notifications trigger when readings exceed these values.</string>
+    <string name="settings_systolic_field">Systolic (mmHg)</string>
+    <string name="settings_diastolic_field">Diastolic (mmHg)</string>
+    <string name="settings_alert_frequency">Alert Check Frequency</string>
+    <string name="settings_interval_1h">1h</string>
+    <string name="settings_interval_6h">6h</string>
+    <string name="settings_interval_12h">12h</string>
+    <string name="settings_interval_24h">24h</string>
+
+    <string name="settings_entry_title">Entry Preferences</string>
+    <string name="settings_autofill_time">Auto-fill Current Time</string>
+    <string name="settings_autofill_time_description">Pre-fill time field when adding a record</string>
+    <string name="settings_date_format">Date Format</string>
+
+    <string name="settings_manage_medications">Manage Medications</string>
+
+    <string name="settings_reminders_title">Daily Reminders</string>
+    <string name="settings_reminders_description">Get a daily notification reminding you to log your blood pressure.</string>
+    <string name="settings_enable_reminder">Enable Reminder</string>
+    <string name="settings_reminder_time">Reminder Time</string>
+    <!-- 1: hour, 2: minute, 3: AM or PM -->
+    <string name="settings_reminder_time_value">%1$d:%2$02d %3$s</string>
+    <string name="settings_set_reminder_time">Set Reminder Time</string>
+    <string name="settings_permission_title">Notification Permission Required</string>
+    <string name="settings_permission_body">To receive daily reminders, you need to allow notifications for BP Logger.\n\nPlease enable notifications in the app settings.</string>
+    <string name="settings_open_settings">Open Settings</string>
+
+    <string name="settings_summary_title">Summary Notifications</string>
+    <string name="settings_summary_description">Receive periodic summaries of your blood pressure readings.</string>
+    <string name="settings_enable_summary">Enable Summary</string>
+    <string name="settings_frequency_weekly">Weekly</string>
+    <string name="settings_frequency_monthly">Monthly</string>
+
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_description">Choose your preferred appearance.</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_system">System</string>
+
+    <string name="settings_backup_title">Backup &amp; Restore</string>
+    <string name="settings_backup_description">Save a backup to Downloads/BPLogger_Backups or restore from a previous backup.</string>
+    <string name="settings_backup_button">Backup</string>
+    <string name="settings_restore_button">Restore</string>
+
+    <string name="settings_export_title">Export Data</string>
+    <string name="settings_export_description">Export your BP records as CSV or PDF for sharing with your doctor.</string>
+    <string name="settings_export_csv">Export CSV</string>
+    <string name="settings_export_pdf">Export PDF</string>
+
+    <string name="settings_doctor_report_title">Doctor Report</string>
+    <string name="settings_doctor_report_description">Generate a comprehensive report for your doctor with averages, trends, and classification breakdown.</string>
+    <string name="settings_doctor_report_button">Generate Doctor Report</string>
+    <string name="settings_patient_name">Patient Name (optional)</string>
+    <string name="settings_patient_dob">Date of Birth (optional)</string>
+    <string name="settings_range_from">From</string>
+    <string name="settings_range_to">To</string>
+
+    <string name="settings_sheet_restore_title">Restore from Google Sheet</string>
+    <string name="settings_sheet_restore_description">Pull records from your synced Google Sheet back into the app. Existing records will be skipped.</string>
+    <string name="settings_restore_now">Restore Now</string>
+    <string name="settings_sign_in_first">Sign in with Google in the Sync tab first.</string>
+    <string name="settings_restore_confirm_title">Restore Records</string>
+    <string name="settings_restore_confirm_body">This will pull all records from your Google Sheet and add any that don\'t already exist in the app.\n\nExisting records will be skipped (no duplicates).\n\nContinue?</string>
+
+    <!-- ══ Backup, restore and export status ════════════════════════════════ -->
+    <string name="restore_starting">Starting restore…</string>
+    <string name="restore_nothing_to_restore">No records to restore.</string>
+    <!-- 1: records added, 2: records that were already present -->
+    <plurals name="restore_complete">
+        <item quantity="one">Restore complete! %1$d new record added, %2$d already existed.</item>
+        <item quantity="other">Restore complete! %1$d new records added, %2$d already existed.</item>
+    </plurals>
+    <string name="backup_in_progress">Backing up…</string>
+    <!-- 1: the file name the backup was written to -->
+    <string name="backup_saved">Backup saved: %1$s</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="backup_restoring">Restoring…</string>
+    <string name="backup_restore_complete">Restore complete! Restart the app to apply changes.</string>
+    <string name="export_csv_in_progress">Exporting CSV…</string>
+    <plurals name="export_csv_done">
+        <item quantity="one">CSV exported: %1$d record.</item>
+        <item quantity="other">CSV exported: %1$d records.</item>
+    </plurals>
+    <string name="export_csv_failed">CSV export failed: %1$s</string>
+    <string name="export_pdf_in_progress">Generating PDF…</string>
+    <plurals name="export_pdf_done">
+        <item quantity="one">PDF exported: %1$d record.</item>
+        <item quantity="other">PDF exported: %1$d records.</item>
+    </plurals>
+    <string name="export_pdf_failed">PDF export failed: %1$s</string>
+    <string name="export_report_in_progress">Generating doctor report…</string>
+    <string name="export_report_done">Doctor report generated successfully.</string>
+    <string name="export_report_failed">Report generation failed: %1$s</string>
+
+    <!-- ══ Notifications ════════════════════════════════════════════════════ -->
+    <string name="notif_channel_alerts">Blood Pressure Alerts</string>
+    <string name="notif_channel_alerts_description">Alerts for high blood pressure readings</string>
+    <string name="notif_alert_title">⚠️ High Blood Pressure Alert</string>
+    <!-- 1: systolic, 2: diastolic, 3: systolic threshold, 4: diastolic threshold -->
+    <string name="notif_alert_text">Recent reading: %1$d/%2$d mmHg exceeds your threshold (%3$d/%4$d)</string>
+    <string name="notif_alert_big_text">Your recent blood pressure reading of %1$d/%2$d mmHg exceeds your alert threshold of %3$d/%4$d mmHg. Please consult your healthcare provider.</string>
+
+    <string name="notif_channel_reminder">Daily BP Reminder</string>
+    <string name="notif_channel_reminder_description">Reminds you to log your blood pressure daily</string>
+    <string name="notif_reminder_title">🩺 Time to Log Your BP</string>
+    <string name="notif_reminder_text">Don\'t forget to record your blood pressure today!</string>
+
+    <string name="notif_channel_summary">BP Summary Notifications</string>
+    <string name="notif_channel_summary_description">Weekly or monthly blood pressure summary</string>
+    <string name="notif_summary_title_weekly">Weekly BP Summary</string>
+    <string name="notif_summary_title_monthly">Monthly BP Summary</string>
+    <!-- 1: number of days in the period -->
+    <plurals name="notif_summary_empty">
+        <item quantity="one">No readings recorded in the past day. Don\'t forget to log your blood pressure!</item>
+        <item quantity="other">No readings recorded in the past %1$d days. Don\'t forget to log your blood pressure!</item>
+    </plurals>
+    <!-- 1: average systolic, 2: average diastolic, 3: average heart rate -->
+    <string name="notif_summary_averages">Avg BP: %1$d/%2$d mmHg | HR: %3$d bpm</string>
+    <plurals name="notif_summary_reading_count">
+        <item quantity="one"> | %1$d reading</item>
+        <item quantity="other"> | %1$d readings</item>
+    </plurals>
+    <plurals name="notif_summary_alert_count">
+        <item quantity="one"> | %1$d high alert</item>
+        <item quantity="other"> | %1$d high alerts</item>
+    </plurals>
+
+    <string name="notif_channel_sync">Sync</string>
+    <string name="notif_sync_title">Syncing Data</string>
+    <string name="notif_sync_preparing">Preparing to sync…</string>
+    <string name="notif_sync_failed">Sync failed. Will retry later.</string>
+    <string name="notif_sync_needs_reauth">Sign in to Google again to resume syncing.</string>
+
 </resources>

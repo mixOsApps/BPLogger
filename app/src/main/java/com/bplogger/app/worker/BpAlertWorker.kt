@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.*
 import com.bplogger.app.BpLoggerApplication
+import com.bplogger.app.R
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.firstOrNull
@@ -80,23 +81,29 @@ class BpAlertWorker(context: Context, workerParams: WorkerParameters) : Coroutin
         // Create channel
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Blood Pressure Alerts",
+            applicationContext.getString(R.string.notif_channel_alerts),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Alerts for high blood pressure readings"
+            description = applicationContext.getString(R.string.notif_channel_alerts_description)
         }
         notificationManager.createNotificationChannel(channel)
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("\u26A0\uFE0F High Blood Pressure Alert")
-            .setContentText("Recent reading: $systolic/$diastolic mmHg exceeds your threshold ($systolicThreshold/$diastolicThreshold)")
+            .setContentTitle(applicationContext.getString(R.string.notif_alert_title))
+            .setContentText(
+                applicationContext.getString(
+                    R.string.notif_alert_text,
+                    systolic, diastolic, systolicThreshold, diastolicThreshold
+                )
+            )
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText(
-                        "Your recent blood pressure reading of $systolic/$diastolic mmHg " +
-                                "exceeds your alert threshold of $systolicThreshold/$diastolicThreshold mmHg. " +
-                                "Please consult your healthcare provider."
+                        applicationContext.getString(
+                            R.string.notif_alert_big_text,
+                            systolic, diastolic, systolicThreshold, diastolicThreshold
+                        )
                     )
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)

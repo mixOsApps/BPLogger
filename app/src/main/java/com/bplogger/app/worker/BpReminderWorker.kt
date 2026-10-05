@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.bplogger.app.MainActivity
+import com.bplogger.app.R
 import com.bplogger.app.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
@@ -31,10 +32,10 @@ class BpReminderWorker : BroadcastReceiver() {
         fun createNotificationChannel(context: Context) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Daily BP Reminder",
+                context.getString(R.string.notif_channel_reminder),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Reminds you to log your blood pressure daily"
+                description = context.getString(R.string.notif_channel_reminder_description)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -191,8 +192,8 @@ class BpReminderWorker : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("🩺 Time to Log Your BP")
-            .setContentText("Don't forget to record your blood pressure today!")
+            .setContentTitle(context.getString(R.string.notif_reminder_title))
+            .setContentText(context.getString(R.string.notif_reminder_text))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(tapPending)

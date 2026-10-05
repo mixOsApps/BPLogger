@@ -13,8 +13,10 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.bplogger.app.BpLoggerApplication
 import com.bplogger.app.R
-import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.bplogger.app.data.repository.SettingsRepository
+import com.google.api.client.googleapis.extensions.android.gms.auth.UserRecoverableAuthIOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 class SyncBackgroundWorker(private val context: Context, workerParams: WorkerParameters) :
@@ -29,19 +31,31 @@ class SyncBackgroundWorker(private val context: Context, workerParams: WorkerPar
     companion object {
         const val NOTIFICATION_ID = 1
         const val CHANNEL_ID = "SyncChannel"
+
+        /**
+         * After this many failed authorization attempts, stop retrying and ask the user. An
+         * account that was removed from the device, or a grant that was revoked, never comes
+         * back on its own — retrying it forever just drains the battery.
+         */
+        private const val MAX_AUTH_ATTEMPTS = 3
     }
 
     override suspend fun doWork(): Result {
         val app = context.applicationContext as BpLoggerApplication
-        val account = GoogleSignIn.getLastSignedInAccount(context) ?: return Result.failure()
-        
+        val settingsRepository = app.settingsRepository
+
+        // No UI here, so the only account we can use is the one already stored. An account
+        // carried over from the old GoogleSignIn flow lands here too.
+        val accountName = settingsRepository.settings.first().googleAccountEmail
+        if (accountName.isNullOrBlank()) return Result.failure()
+
         val syncStatusManager = SyncStatusManager(
-            app.bpRepository, 
-            app.settingsRepository, 
+            app.bpRepository,
+            settingsRepository,
             GoogleSheetsManager(context)
         )
 
-        val notification = createNotification("Preparing to sync...")
+        val notification = createNotification(context.getString(R.string.notif_sync_preparing))
         val foregroundInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -57,19 +71,58 @@ class SyncBackgroundWorker(private val context: Context, workerParams: WorkerPar
             return Result.success()
         }
 
+        // Re-check the Sheets grant without any UI. If Google wants the user to approve
+        // something we stop here rather than retrying forever against a grant that will never
+        // come back on its own.
+        when (GoogleAuthManager.authorizeSheets(context, accountName)) {
+            is GoogleAuthManager.AuthorizationResult.Granted -> Unit
+            is GoogleAuthManager.AuthorizationResult.ConsentRequired ->
+                return failNeedingReauth(settingsRepository)
+            is GoogleAuthManager.AuthorizationResult.Failure ->
+                // Could be a transient Play services problem, so it is worth a few retries —
+                // but not indefinitely.
+                return if (runAttemptCount + 1 >= MAX_AUTH_ATTEMPTS) {
+                    failNeedingReauth(settingsRepository)
+                } else {
+                    Result.retry()
+                }
+        }
+
         return withContext(Dispatchers.IO) {
             try {
-                syncStatusManager.startInlineSync(account) { message ->
+                syncStatusManager.startInlineSync(accountName) { message ->
                     val progressNotification = createNotification(message)
                     notificationManager.notify(NOTIFICATION_ID, progressNotification)
                 }
+                settingsRepository.updateSyncNeedsReauth(false)
                 Result.success()
+            } catch (e: UserRecoverableAuthIOException) {
+                // The token was refused and only the user can fix it.
+                failNeedingReauth(settingsRepository)
             } catch (e: Exception) {
-                val errorNotification = createNotification("Sync failed. Will retry later.")
+                val errorNotification =
+                    createNotification(context.getString(R.string.notif_sync_failed))
                 notificationManager.notify(NOTIFICATION_ID, errorNotification)
                 Result.retry()
             }
         }
+    }
+
+    /**
+     * Stops retrying and leaves a flag the Sync screen turns into a "sign in again" prompt.
+     * [Result.failure] rather than [Result.retry] on purpose: no amount of retrying restores a
+     * lapsed authorization.
+     */
+    private suspend fun failNeedingReauth(settingsRepository: SettingsRepository): Result {
+        settingsRepository.updateSyncNeedsReauth(true)
+        notificationManager.notify(
+            NOTIFICATION_ID,
+            createNotification(
+                context.getString(R.string.notif_sync_needs_reauth),
+                ongoing = false
+            )
+        )
+        return Result.failure()
     }
 
     private fun isNetworkAvailable(): Boolean {
@@ -85,20 +138,20 @@ class SyncBackgroundWorker(private val context: Context, workerParams: WorkerPar
     }
 
     private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Sync",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            notificationManager.createNotificationChannel(channel)
-        }
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.notif_channel_sync),
+            NotificationManager.IMPORTANCE_DEFAULT
+        )
+        notificationManager.createNotificationChannel(channel)
     }
 
-    private fun createNotification(contentText: String) = NotificationCompat.Builder(context, CHANNEL_ID)
-        .setContentTitle("Syncing Data")
-        .setContentText(contentText)
-        .setSmallIcon(R.drawable.ic_sync)
-        .setOngoing(true)
-        .build()
+    private fun createNotification(contentText: String, ongoing: Boolean = true) =
+        NotificationCompat.Builder(context, CHANNEL_ID)
+            .setContentTitle(context.getString(R.string.notif_sync_title))
+            .setContentText(contentText)
+            .setSmallIcon(R.drawable.ic_sync)
+            .setOngoing(ongoing)
+            .setAutoCancel(!ongoing)
+            .build()
 }

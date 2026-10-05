@@ -1,13 +1,11 @@
 package com.bplogger.app.ui.import
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.bplogger.app.data.db.BpRecord
+import com.bplogger.app.R
 import com.bplogger.app.data.repository.BpRepository
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 data class BloodPressureRecord(
     var dateTime: String,
@@ -25,71 +23,40 @@ data class CameraImportRow(
     val year: String        // "2025"
 )
 
-class ImportViewModel(private val repository: BpRepository) : ViewModel() {
+class ImportViewModel(
+    /** Application context — held only to resolve user-facing strings. */
+    private val appContext: Context,
+    private val repository: BpRepository
+) : ViewModel() {
 
     fun saveRecords(records: List<BloodPressureRecord>) {
         viewModelScope.launch {
-            val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
-            val bpRecords = records.mapNotNull {
-                try {
-                    val timestamp = sdf.parse(it.dateTime)?.time ?: System.currentTimeMillis()
-                    BpRecord(
-                        systolic = it.systolic.toInt(),
-                        diastolic = it.diastolic.toInt(),
-                        heartRate = it.pulse.toInt(),
-                        timestamp = timestamp,
-                        source = "manual"
-                    )
-                } catch (e: Exception) {
-                    null
-                }
-            }
-            repository.insertAll(bpRecords)
+            repository.insertAll(ImportConverter.manualRowsToRecords(records))
         }
     }
 
     fun saveCameraRecords(rows: List<CameraImportRow>, onResult: (Boolean, String) -> Unit) {
         viewModelScope.launch {
             try {
-                val bpRecords = rows.mapNotNull { row ->
-                    try {
-                        val month = row.date.substring(0, 2).toInt()
-                        val day = row.date.substring(2, 4).toInt()
-                        val hour = row.time.substring(0, 2).toInt()
-                        val minute = row.time.substring(2, 4).toInt()
-                        val year = row.year.toInt()
-
-                        val cal = Calendar.getInstance().apply {
-                            set(Calendar.YEAR, year)
-                            set(Calendar.MONTH, month - 1) // Calendar months are 0-based
-                            set(Calendar.DAY_OF_MONTH, day)
-                            set(Calendar.HOUR_OF_DAY, hour)
-                            set(Calendar.MINUTE, minute)
-                            set(Calendar.SECOND, 0)
-                            set(Calendar.MILLISECOND, 0)
-                        }
-
-                        BpRecord(
-                            systolic = row.systolic.toInt(),
-                            diastolic = row.diastolic.toInt(),
-                            heartRate = row.pulse.toInt(),
-                            timestamp = cal.timeInMillis,
-                            source = "ocr"
-                        )
-                    } catch (e: Exception) {
-                        null
-                    }
-                }
+                val bpRecords = ImportConverter.cameraRowsToRecords(rows)
 
                 if (bpRecords.isEmpty()) {
-                    onResult(false, "No valid records to save")
+                    onResult(false, appContext.getString(R.string.import_no_valid_to_save))
                     return@launch
                 }
 
                 repository.insertAll(bpRecords)
-                onResult(true, "${bpRecords.size} record(s) saved")
+                onResult(
+                    true,
+                    appContext.resources.getQuantityString(
+                        R.plurals.import_records_saved_count, bpRecords.size, bpRecords.size
+                    )
+                )
             } catch (e: Exception) {
-                onResult(false, "Save failed: ${e.message}")
+                onResult(
+                    false,
+                    appContext.getString(R.string.import_save_failed, e.message.orEmpty())
+                )
             }
         }
     }

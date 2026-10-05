@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -61,6 +63,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -70,8 +74,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bplogger.app.R
 import com.bplogger.app.ViewModelFactory
 import com.bplogger.app.util.OcrBpRow
+import com.google.android.gms.common.api.ApiException
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -94,6 +101,7 @@ fun ImportScreen(factory: ViewModelFactory) {
     var recognizedRecords by remember { mutableStateOf<List<BloodPressureRecord>>(emptyList()) }
     var ocrRows by remember { mutableStateOf<List<OcrBpRow>>(emptyList()) }
     val context = LocalContext.current
+    val recordsSavedMessage = stringResource(R.string.import_records_saved)
 
     Column(
         modifier = Modifier
@@ -107,12 +115,18 @@ fun ImportScreen(factory: ViewModelFactory) {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 Button(onClick = { manualImport = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Manual Import")
-                    Text("Manual Import")
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.import_manual)
+                    )
+                    Text(stringResource(R.string.import_manual))
                 }
                 Button(onClick = { cameraImport = true }) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = "Camera Import")
-                    Text("Camera Import")
+                    Icon(
+                        Icons.Default.PhotoCamera,
+                        contentDescription = stringResource(R.string.import_camera)
+                    )
+                    Text(stringResource(R.string.import_camera))
                 }
             }
         } else if (manualImport) {
@@ -120,7 +134,7 @@ fun ImportScreen(factory: ViewModelFactory) {
                 initialRecords = recognizedRecords,
                 onSave = {
                     viewModel.saveRecords(it)
-                    Toast.makeText(context, "Records saved", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, recordsSavedMessage, Toast.LENGTH_SHORT).show()
                     manualImport = false
                     cameraImport = false
                     recognizedRecords = emptyList()
@@ -198,10 +212,13 @@ fun CameraReviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("No valid records found from capture.", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.import_no_valid_records),
+                style = MaterialTheme.typography.bodyLarge
+            )
             Spacer(modifier = Modifier.height(16.dp))
             Button(onClick = onCancel) {
-                Text("Back")
+                Text(stringResource(R.string.action_back))
             }
         }
         return
@@ -210,14 +227,16 @@ fun CameraReviewScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         // Header
         Text(
-            text = "Review Captured Records (${rows.size})",
+            text = pluralStringResource(
+                R.plurals.import_review_title, rows.size, rows.size
+            ),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 8.dp)
         )
 
         Text(
-            text = "Year: $selectedYear — Edit fields as needed, then Save.",
+            text = stringResource(R.string.import_review_subtitle, selectedYear),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp)
@@ -231,11 +250,11 @@ fun CameraReviewScreen(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Date", modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text("Time", modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text("Sys", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text("Dia", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
-            Text("Pulse", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.record_field_date), modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.record_field_time), modifier = Modifier.weight(1.2f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.import_col_sys), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.import_col_dia), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.import_col_pulse), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.size(36.dp)) // space for X button
         }
 
@@ -272,21 +291,23 @@ fun CameraReviewScreen(
                 modifier = Modifier.weight(1f),
                 enabled = !isSaving
             ) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
+            val nothingToSave = stringResource(R.string.import_nothing_to_save)
+            val missingFields = stringResource(R.string.import_missing_fields)
             Button(
                 onClick = {
                     if (rows.isEmpty()) {
-                        Toast.makeText(context, "No records to save", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, nothingToSave, Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     // Validate all rows
                     val hasEmpty = rows.any {
                         it.date.isBlank() || it.time.isBlank() ||
-                                it.systolic.isBlank() || it.diastolic.isBlank() || it.pulse.isBlank()
+                                it.systolic.isBlank() || it.diastolic.isBlank()
                     }
                     if (hasEmpty) {
-                        Toast.makeText(context, "All fields are required for each row", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, missingFields, Toast.LENGTH_SHORT).show()
                         return@Button
                     }
                     isSaving = true
@@ -307,9 +328,12 @@ fun CameraReviewScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
-                Icon(Icons.Default.Save, contentDescription = "Save")
+                Icon(
+                    Icons.Default.Save,
+                    contentDescription = stringResource(R.string.action_save)
+                )
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Save (${rows.size})")
+                Text(stringResource(R.string.import_save_count, rows.size))
             }
         }
     }
@@ -360,7 +384,7 @@ fun CameraRecordRow(
         OutlinedTextField(
             value = row.systolic,
             onValueChange = { if (it.length <= 3) onRowChange(row.copy(systolic = it.filter { c -> c.isDigit() })) },
-            placeholder = { Text("Sys", fontSize = 10.sp) },
+            placeholder = { Text(stringResource(R.string.import_col_sys), fontSize = 10.sp) },
             modifier = Modifier
                 .weight(0.8f)
                 .height(48.dp),
@@ -373,7 +397,7 @@ fun CameraRecordRow(
         OutlinedTextField(
             value = row.diastolic,
             onValueChange = { if (it.length <= 3) onRowChange(row.copy(diastolic = it.filter { c -> c.isDigit() })) },
-            placeholder = { Text("Dia", fontSize = 10.sp) },
+            placeholder = { Text(stringResource(R.string.import_col_dia), fontSize = 10.sp) },
             modifier = Modifier
                 .weight(0.8f)
                 .height(48.dp),
@@ -386,7 +410,7 @@ fun CameraRecordRow(
         OutlinedTextField(
             value = row.pulse,
             onValueChange = { if (it.length <= 3) onRowChange(row.copy(pulse = it.filter { c -> c.isDigit() })) },
-            placeholder = { Text("Pul", fontSize = 10.sp) },
+            placeholder = { Text(stringResource(R.string.import_col_pul), fontSize = 10.sp) },
             modifier = Modifier
                 .weight(0.8f)
                 .height(48.dp),
@@ -402,7 +426,7 @@ fun CameraRecordRow(
         ) {
             Icon(
                 Icons.Default.Close,
-                contentDescription = "Remove row",
+                contentDescription = stringResource(R.string.import_remove_row),
                 tint = MaterialTheme.colorScheme.error,
                 modifier = Modifier.size(16.dp)
             )
@@ -426,12 +450,12 @@ fun YearPickerDialog(
     AlertDialog(
         onDismissRequest = onCancel,
         title = {
-            Text("Set Year for Captured Records")
+            Text(stringResource(R.string.import_year_title))
         },
         text = {
             Column {
                 Text(
-                    "All records in this batch will use the selected year.",
+                    stringResource(R.string.import_year_body),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
@@ -466,12 +490,12 @@ fun YearPickerDialog(
         },
         confirmButton = {
             Button(onClick = { onYearSelected(selectedYear) }) {
-                Text("Apply")
+                Text(stringResource(R.string.action_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onCancel) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     )
@@ -507,7 +531,6 @@ fun ManualImport(
                     val recordErrors = errors[index]?.toMutableSet() ?: mutableSetOf()
                     if (updatedRecord.systolic.isNotBlank()) recordErrors.remove("systolic")
                     if (updatedRecord.diastolic.isNotBlank()) recordErrors.remove("diastolic")
-                    if (updatedRecord.pulse.isNotBlank()) recordErrors.remove("pulse")
                     errors = errors + (index to recordErrors)
                 },
                 errors = errors.getOrElse(index) { emptySet() }
@@ -534,11 +557,6 @@ fun ManualImport(
                             recordErrors.add("diastolic")
                             hasErrors = true
                         }
-                        if (record.pulse.isBlank()) {
-                            recordErrors.add("pulse")
-                            hasErrors = true
-                        }
-
                         if (recordErrors.isNotEmpty()) {
                             newErrors[index] = recordErrors
                         }
@@ -550,16 +568,22 @@ fun ManualImport(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Save, contentDescription = "Save records")
-                Text("Save")
+                Icon(
+                    Icons.Default.Save,
+                    contentDescription = stringResource(R.string.action_save)
+                )
+                Text(stringResource(R.string.action_save))
             }
             if (records.size < 10) {
                 Button(
                     onClick = { records = records + defaultRecord },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add another record")
-                    Text("Add")
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.import_add_row)
+                    )
+                    Text(stringResource(R.string.action_add))
                 }
             }
         }
@@ -617,7 +641,7 @@ fun RecordInputRow(
             OutlinedTextField(
                 value = record.dateTime,
                 onValueChange = { },
-                label = { Text("Date Time") },
+                label = { Text(stringResource(R.string.import_field_date_time)) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = false,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -630,7 +654,7 @@ fun RecordInputRow(
         OutlinedTextField(
             value = record.systolic,
             onValueChange = { onRecordChange(record.copy(systolic = it)) },
-            label = { Text("Sys") },
+            label = { Text(stringResource(R.string.import_col_sys)) },
             modifier = Modifier.weight(1f),
             isError = "systolic" in errors,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -638,7 +662,7 @@ fun RecordInputRow(
         OutlinedTextField(
             value = record.diastolic,
             onValueChange = { onRecordChange(record.copy(diastolic = it)) },
-            label = { Text("Dia") },
+            label = { Text(stringResource(R.string.import_col_dia)) },
             modifier = Modifier.weight(1f),
             isError = "diastolic" in errors,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -646,9 +670,8 @@ fun RecordInputRow(
         OutlinedTextField(
             value = record.pulse,
             onValueChange = { onRecordChange(record.copy(pulse = it)) },
-            label = { Text("Pul") },
+            label = { Text(stringResource(R.string.import_col_pul)) },
             modifier = Modifier.weight(1f),
-            isError = "pulse" in errors,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
         )
     }
@@ -664,6 +687,9 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
     var hasCamPermission by remember { mutableStateOf(false) }
     var isProcessing by remember { mutableStateOf(false) }
+    // The OCR model is downloaded by Play services, so it can be absent on a device that is
+    // otherwise fine. Surface that instead of looking like a failed capture.
+    var modelUnavailable by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -676,6 +702,9 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
     }
 
     val imageCapture = remember { ImageCapture.Builder().build() }
+
+    val noRecordsFound = stringResource(R.string.import_no_records_found)
+    val captureFailed = stringResource(R.string.import_capture_failed)
 
     if (hasCamPermission) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -703,7 +732,7 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
 
             // Instruction text
             Text(
-                text = "Capture printed BP records",
+                text = stringResource(R.string.import_capture_hint),
                 color = MaterialTheme.colorScheme.onPrimary,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier
@@ -718,24 +747,56 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
                 )
             }
 
+            if (modelUnavailable) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            stringResource(R.string.import_ocr_unavailable_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.import_ocr_unavailable_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
             Button(
                 onClick = {
                     if (!isProcessing) {
                         isProcessing = true
-                        takePictureWithVision(context, imageCapture) { visionText ->
-                            if (visionText != null) {
-                                Log.d("CameraImport", "OCR Raw Text:\n${visionText.text}")
-                                val rows = parseOcrVisionText(visionText)
-                                Log.d("CameraImport", "Parsed ${rows.size} rows")
-                                isProcessing = false
-                                if (rows.isEmpty()) {
-                                    Toast.makeText(context, "No records found. Try again.", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    onTextRecognized(rows)
+                        takePictureWithVision(context, imageCapture) { outcome ->
+                            isProcessing = false
+                            when (outcome) {
+                                is OcrOutcome.Recognized -> {
+                                    modelUnavailable = false
+                                    val visionText = outcome.text
+                                    Log.d("CameraImport", "OCR Raw Text:\n${visionText.text}")
+                                    val rows = parseOcrVisionText(visionText)
+                                    Log.d("CameraImport", "Parsed ${rows.size} rows")
+                                    if (rows.isEmpty()) {
+                                        Toast.makeText(context, noRecordsFound, Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        onTextRecognized(rows)
+                                    }
                                 }
-                            } else {
-                                isProcessing = false
-                                Toast.makeText(context, "Failed to capture. Try again.", Toast.LENGTH_SHORT).show()
+                                OcrOutcome.ModelUnavailable -> modelUnavailable = true
+                                OcrOutcome.Failed -> {
+                                    modelUnavailable = false
+                                    Toast.makeText(context, captureFailed, Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     }
@@ -745,9 +806,17 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
                     .padding(16.dp),
                 enabled = !isProcessing
             ) {
-                Icon(Icons.Default.PhotoCamera, contentDescription = "Capture")
+                Icon(
+                    Icons.Default.PhotoCamera,
+                    contentDescription = stringResource(R.string.import_capture)
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(if (isProcessing) "Processing..." else "Capture")
+                Text(
+                    stringResource(
+                        if (isProcessing) R.string.import_processing
+                        else R.string.import_capture
+                    )
+                )
             }
         }
     } else {
@@ -756,10 +825,10 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Text("Camera permission is required to scan records.")
+            Text(stringResource(R.string.import_camera_permission))
             Spacer(modifier = Modifier.height(8.dp))
             Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) {
-                Text("Grant Permission")
+                Text(stringResource(R.string.import_grant_permission))
             }
         }
     }
@@ -768,12 +837,48 @@ fun CameraImport(onTextRecognized: (List<OcrBpRow>) -> Unit) {
 // Take Picture + ML Kit OCR
 // ═══════════════════════════════════════════════════════════════
 
+/** What one capture-and-recognise attempt produced. */
+private sealed interface OcrOutcome {
+    data class Recognized(val text: Text) : OcrOutcome
+
+    /**
+     * Google Play services has not delivered the text-recognition model to this device — either
+     * the install-time download has not finished, or Play services is missing/too old.
+     */
+    data object ModelUnavailable : OcrOutcome
+
+    /** Anything else: capture failed, the image could not be read, recognition errored. */
+    data object Failed : OcrOutcome
+}
+
+/**
+ * The model lives in Google Play services, not in the APK, so "not there yet" is an ordinary
+ * outcome rather than a bug. Everything else is a plain failure the user can just retry.
+ */
+private fun isModelUnavailable(e: Throwable): Boolean = when (e) {
+    is MlKitException -> e.errorCode in setOf(
+        MlKitException.UNAVAILABLE,
+        MlKitException.NOT_FOUND,
+        MlKitException.UNSUPPORTED,
+        MlKitException.NETWORK_ISSUE,
+        MlKitException.NOT_ENOUGH_SPACE
+    )
+    is ApiException -> true
+    else -> false
+}
+
 private fun takePictureWithVision(
     context: Context,
     imageCapture: ImageCapture,
-    onResult: (Text?) -> Unit
+    onResult: (OcrOutcome) -> Unit
 ) {
-    val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    val recognizer = try {
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    } catch (e: Exception) {
+        Log.e("CameraImport", "Text recognizer unavailable", e)
+        onResult(if (isModelUnavailable(e)) OcrOutcome.ModelUnavailable else OcrOutcome.Failed)
+        return
+    }
     val photoFile = File(
         context.cacheDir,
         SimpleDateFormat("yyyy-MM-dd-HH-mm-ss-SSS", Locale.US)
@@ -790,24 +895,27 @@ private fun takePictureWithVision(
                     val image = InputImage.fromFilePath(context, uri)
                     recognizer.process(image)
                         .addOnSuccessListener { visionText ->
-                            onResult(visionText)
+                            onResult(OcrOutcome.Recognized(visionText))
                             photoFile.delete()
                         }
                         .addOnFailureListener { e ->
                             Log.e("CameraImport", "Text recognition failed", e)
-                            onResult(null)
+                            onResult(
+                                if (isModelUnavailable(e)) OcrOutcome.ModelUnavailable
+                                else OcrOutcome.Failed
+                            )
                             photoFile.delete()
                         }
                 } catch (e: Exception) {
                     Log.e("CameraImport", "Failed to process image", e)
-                    onResult(null)
+                    onResult(OcrOutcome.Failed)
                     photoFile.delete()
                 }
             }
 
             override fun onError(exc: ImageCaptureException) {
                 Log.e("CameraImport", "Photo capture failed: ${exc.message}", exc)
-                onResult(null)
+                onResult(OcrOutcome.Failed)
             }
         }
     )

@@ -4,20 +4,21 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.bplogger.app.data.backup.BackupManager
+import com.bplogger.app.R
 import com.bplogger.app.data.export.CsvExporter
 import com.bplogger.app.data.export.PdfExporter
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.MedicationRepository
 import com.bplogger.app.data.repository.SettingsRepository
+import com.bplogger.app.data.backup.BackupStore
 import com.bplogger.app.data.sync.GoogleSheetsManager
 import com.bplogger.app.data.sync.SyncStatusManager
-import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.bplogger.app.worker.BpReminderWorker
 import com.bplogger.app.worker.BpSummaryWorker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +39,8 @@ sealed class BackupStatus {
 }
 
 class SettingsViewModel(
+    /** Application context — held only to resolve user-facing strings. */
+    private val appContext: Context,
     private val repo: SettingsRepository,
     private val bpRepository: BpRepository,
     private val medicationRepository: MedicationRepository? = null
@@ -97,10 +100,12 @@ class SettingsViewModel(
 
     fun startRestore(context: Context) {
         viewModelScope.launch {
-            _restoreStatus.value = RestoreStatus.Restoring("Starting restore...")
-            val account = GoogleSignIn.getLastSignedInAccount(context)
-            if (account == null) {
-                _restoreStatus.value = RestoreStatus.Error("Please sign in with Google in the Sync tab first.")
+            _restoreStatus.value =
+                RestoreStatus.Restoring(appContext.getString(R.string.restore_starting))
+            val accountName = repo.settings.first().googleAccountEmail
+            if (accountName.isNullOrBlank()) {
+                _restoreStatus.value =
+                    RestoreStatus.Error(appContext.getString(R.string.settings_sign_in_first))
                 return@launch
             }
             try {
@@ -109,21 +114,26 @@ class SettingsViewModel(
                 )
 
                 val (newCount, skippedCount) = withContext(Dispatchers.IO) {
-                    syncStatusManager.restoreFromSheet(account) { message ->
+                    syncStatusManager.restoreFromSheet(accountName) { message ->
                         _restoreStatus.value = RestoreStatus.Restoring(message)
                     }
                 }
 
                 if (newCount == 0 && skippedCount == 0) {
-                    val currentMsg = (_restoreStatus.value as? RestoreStatus.Restoring)?.message ?: "No records to restore."
+                    val currentMsg = (_restoreStatus.value as? RestoreStatus.Restoring)?.message
+                        ?: appContext.getString(R.string.restore_nothing_to_restore)
                     _restoreStatus.value = RestoreStatus.Error(currentMsg)
                 } else {
                     _restoreStatus.value = RestoreStatus.Success(
-                        "Restore complete! $newCount new record(s) added, $skippedCount already existed."
+                        appContext.resources.getQuantityString(
+                            R.plurals.restore_complete, newCount, newCount, skippedCount
+                        )
                     )
                 }
             } catch (e: Exception) {
-                _restoreStatus.value = RestoreStatus.Error("Restore failed: ${e.message}")
+                _restoreStatus.value = RestoreStatus.Error(
+                    appContext.getString(R.string.sync_error_restore_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -132,36 +142,44 @@ class SettingsViewModel(
         _restoreStatus.value = RestoreStatus.Idle
     }
 
-    fun exportBackup(context: Context, uri: Uri) {
-        val medRepo = medicationRepository ?: return
+    fun backupToDownloads(context: Context) {
         viewModelScope.launch {
-            _backupStatus.value = BackupStatus.InProgress("Exporting...")
+            _backupStatus.value =
+                BackupStatus.InProgress(appContext.getString(R.string.backup_in_progress))
             try {
-                val result = withContext(Dispatchers.IO) {
-                    BackupManager(bpRepository, medRepo).exportBackup(context, uri)
+                val backupName = withContext(Dispatchers.IO) {
+                    val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
+                        .format(java.util.Date())
+                    BackupStore.writeDatabaseBackup(context, "BPLogger_Backup_$timestamp.db")
                 }
                 _backupStatus.value = BackupStatus.Success(
-                    "Backup complete! ${result.recordCount} records, ${result.medicationCount} medications exported."
+                    appContext.getString(R.string.backup_saved, backupName)
                 )
             } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error("Backup failed: ${e.message}")
+                _backupStatus.value = BackupStatus.Error(
+                    appContext.getString(R.string.backup_failed, e.message.orEmpty())
+                )
             }
         }
     }
 
     fun importBackup(context: Context, uri: Uri) {
-        val medRepo = medicationRepository ?: return
         viewModelScope.launch {
-            _backupStatus.value = BackupStatus.InProgress("Importing...")
+            _backupStatus.value =
+                BackupStatus.InProgress(appContext.getString(R.string.backup_restoring))
             try {
-                val result = withContext(Dispatchers.IO) {
-                    BackupManager(bpRepository, medRepo).importBackup(context, uri)
+                withContext(Dispatchers.IO) {
+                    val dbFile = context.getDatabasePath("bp-database")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        dbFile.outputStream().use { output -> input.copyTo(output) }
+                    }
                 }
-                _backupStatus.value = BackupStatus.Success(
-                    "Import complete! ${result.newRecords} records, ${result.newMedications} medications added. ${result.skipped} skipped."
-                )
+                _backupStatus.value =
+                    BackupStatus.Success(appContext.getString(R.string.backup_restore_complete))
             } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error("Import failed: ${e.message}")
+                _backupStatus.value = BackupStatus.Error(
+                    appContext.getString(R.string.sync_error_restore_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -172,31 +190,45 @@ class SettingsViewModel(
 
     fun exportCsv(context: Context, uri: Uri) {
         viewModelScope.launch {
-            _backupStatus.value = BackupStatus.InProgress("Exporting CSV...")
+            _backupStatus.value =
+                BackupStatus.InProgress(appContext.getString(R.string.export_csv_in_progress))
             try {
                 val records = withContext(Dispatchers.IO) { bpRepository.getAllRecordsList() }
                 val csv = CsvExporter.export(records)
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                 }
-                _backupStatus.value = BackupStatus.Success("CSV exported: ${records.size} records.")
+                _backupStatus.value = BackupStatus.Success(
+                    appContext.resources.getQuantityString(
+                        R.plurals.export_csv_done, records.size, records.size
+                    )
+                )
             } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error("CSV export failed: ${e.message}")
+                _backupStatus.value = BackupStatus.Error(
+                    appContext.getString(R.string.export_csv_failed, e.message.orEmpty())
+                )
             }
         }
     }
 
     fun exportPdf(context: Context, uri: Uri) {
         viewModelScope.launch {
-            _backupStatus.value = BackupStatus.InProgress("Generating PDF...")
+            _backupStatus.value =
+                BackupStatus.InProgress(appContext.getString(R.string.export_pdf_in_progress))
             try {
                 val records = withContext(Dispatchers.IO) { bpRepository.getAllRecordsList() }
                 withContext(Dispatchers.IO) {
                     context.contentResolver.openOutputStream(uri)?.use { PdfExporter.exportRecords(records, it) }
                 }
-                _backupStatus.value = BackupStatus.Success("PDF exported: ${records.size} records.")
+                _backupStatus.value = BackupStatus.Success(
+                    appContext.resources.getQuantityString(
+                        R.plurals.export_pdf_done, records.size, records.size
+                    )
+                )
             } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error("PDF export failed: ${e.message}")
+                _backupStatus.value = BackupStatus.Error(
+                    appContext.getString(R.string.export_pdf_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -211,7 +243,8 @@ class SettingsViewModel(
     ) {
         val medRepo = medicationRepository ?: return
         viewModelScope.launch {
-            _backupStatus.value = BackupStatus.InProgress("Generating doctor report...")
+            _backupStatus.value =
+                BackupStatus.InProgress(appContext.getString(R.string.export_report_in_progress))
             try {
                 val records = withContext(Dispatchers.IO) { bpRepository.getAllRecordsList() }
                 val medications = withContext(Dispatchers.IO) { medRepo.getAllList() }
@@ -220,9 +253,12 @@ class SettingsViewModel(
                         PdfExporter.exportDoctorReport(records, medications, it, startDate, endDate, patientName, patientDob)
                     }
                 }
-                _backupStatus.value = BackupStatus.Success("Doctor report generated successfully.")
+                _backupStatus.value =
+                    BackupStatus.Success(appContext.getString(R.string.export_report_done))
             } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error("Report generation failed: ${e.message}")
+                _backupStatus.value = BackupStatus.Error(
+                    appContext.getString(R.string.export_report_failed, e.message.orEmpty())
+                )
             }
         }
     }

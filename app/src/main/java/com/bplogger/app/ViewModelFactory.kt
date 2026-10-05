@@ -29,7 +29,7 @@ class ViewModelFactory(
         }
         if (modelClass.isAssignableFrom(ImportViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return ImportViewModel(bpRepository) as T
+            return ImportViewModel(context.applicationContext, bpRepository) as T
         }
         if (modelClass.isAssignableFrom(MedicationViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
@@ -37,11 +37,21 @@ class ViewModelFactory(
         }
         if (modelClass.isAssignableFrom(SettingsViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(settingsRepository, bpRepository, medicationRepository) as T
+            return SettingsViewModel(
+                context.applicationContext,
+                settingsRepository,
+                bpRepository,
+                medicationRepository
+            ) as T
         }
         if (modelClass.isAssignableFrom(SyncViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return SyncViewModel(bpRepository, settingsRepository, GoogleSheetsManager(context)) as T
+            return SyncViewModel(
+                context.applicationContext,
+                bpRepository,
+                settingsRepository,
+                GoogleSheetsManager(context)
+            ) as T
         }
         if (modelClass.isAssignableFrom(TrendsViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")

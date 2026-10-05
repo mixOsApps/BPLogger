@@ -24,11 +24,6 @@
     public <init>(android.content.Context, androidx.work.WorkerParameters);
 }
 
-# ── OkHttp ─────────────────────────────────────────────────
-# OkHttp includes its own Proguard rules. These are just to suppress warnings.
--dontwarn okhttp3.**
--dontwarn okio.**
-
 # ── App-specific components ────────────────────────────────
 # Keep services and receivers that are referenced in the manifest
 -keep class com.bplogger.app.receiver.** { *; }

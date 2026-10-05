@@ -1,8 +1,9 @@
 package com.bplogger.app.ui.settings
 
 import android.Manifest
-import android.app.Activity
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,17 +22,18 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bplogger.app.R
 import com.bplogger.app.ViewModelFactory
 import com.bplogger.app.ui.theme.BPRed
 import com.bplogger.app.ui.theme.BPYellow
 import com.bplogger.app.ui.theme.accentColor
 import com.bplogger.app.ui.theme.greenAccent
-import com.bplogger.app.util.AppUpdateManager
 import com.bplogger.app.worker.BpReminderWorker
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -44,7 +46,6 @@ fun SettingsScreen(
     val viewModel: SettingsViewModel = viewModel(factory = factory)
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     val accent = MaterialTheme.accentColor
     val green = MaterialTheme.greenAccent
@@ -79,7 +80,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            "Settings",
+            stringResource(R.string.nav_settings),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = accent
@@ -88,11 +89,11 @@ fun SettingsScreen(
         // ── Alert Settings ──────────────────────────────────────
         SettingsSection(
             icon = Icons.Default.NotificationsActive,
-            title = "Alert Thresholds",
+            title = stringResource(R.string.settings_alerts_title),
             tint = accent
         ) {
             Text(
-                "Notifications trigger when readings exceed these values.",
+                stringResource(R.string.settings_alerts_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -101,7 +102,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = systolicInput,
                     onValueChange = { systolicInput = it },
-                    label = { Text("Systolic (mmHg)") },
+                    label = { Text(stringResource(R.string.settings_systolic_field)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     trailingIcon = {
@@ -113,7 +114,7 @@ fun SettingsScreen(
                 OutlinedTextField(
                     value = diastolicInput,
                     onValueChange = { diastolicInput = it },
-                    label = { Text("Diastolic (mmHg)") },
+                    label = { Text(stringResource(R.string.settings_diastolic_field)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                     trailingIcon = {
@@ -126,17 +127,22 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                "Alert Check Frequency",
+                stringResource(R.string.settings_alert_frequency),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1 to "1h", 6 to "6h", 12 to "12h", 24 to "24h").forEach { (h, label) ->
+                listOf(
+                    1 to R.string.settings_interval_1h,
+                    6 to R.string.settings_interval_6h,
+                    12 to R.string.settings_interval_12h,
+                    24 to R.string.settings_interval_24h
+                ).forEach { (h, labelRes) ->
                     FilterChip(
                         selected = settings?.alertCheckIntervalHours == h,
                         onClick = { viewModel.updateAlertInterval(h) },
-                        label = { Text(label) },
+                        label = { Text(stringResource(labelRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = accent.copy(alpha = 0.15f),
                             selectedLabelColor = accent
@@ -149,7 +155,7 @@ fun SettingsScreen(
         // ── Entry Preferences ───────────────────────────────────
         SettingsSection(
             icon = Icons.Default.Edit,
-            title = "Entry Preferences",
+            title = stringResource(R.string.settings_entry_title),
             tint = accent
         ) {
             Row(
@@ -158,9 +164,12 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-fill Current Time", style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Pre-fill time field when adding a record",
+                        stringResource(R.string.settings_autofill_time),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        stringResource(R.string.settings_autofill_time_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -175,7 +184,7 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                "Date Format",
+                stringResource(R.string.settings_date_format),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -198,11 +207,11 @@ fun SettingsScreen(
         // ── Medications ───────────────────────────────────────────
         SettingsSection(
             icon = Icons.Default.Medication,
-            title = "Medications",
+            title = stringResource(R.string.medication_title),
             tint = accent
         ) {
             Text(
-                "Track your medications to see them alongside BP readings.",
+                stringResource(R.string.medication_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -214,7 +223,7 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.Default.Medication, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Manage Medications")
+                Text(stringResource(R.string.settings_manage_medications))
             }
         }
 
@@ -226,11 +235,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.Alarm,
-            title = "Daily Reminders",
+            title = stringResource(R.string.settings_reminders_title),
             tint = accent
         ) {
             Text(
-                "Get a daily notification reminding you to log your blood pressure.",
+                stringResource(R.string.settings_reminders_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -241,7 +250,10 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Enable Reminder", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.settings_enable_reminder),
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 Switch(
                     checked = reminderEnabled,
                     onCheckedChange = { enabled ->
@@ -275,7 +287,10 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Reminder Time", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            stringResource(R.string.settings_reminder_time),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                         Text(
                             formatTime(reminderHour, reminderMinute),
                             style = MaterialTheme.typography.bodySmall,
@@ -298,7 +313,7 @@ fun SettingsScreen(
 
             AlertDialog(
                 onDismissRequest = { showTimePicker = false },
-                title = { Text("Set Reminder Time", color = accent) },
+                title = { Text(stringResource(R.string.settings_set_reminder_time), color = accent) },
                 text = {
                     Box(
                         modifier = Modifier.fillMaxWidth(),
@@ -330,12 +345,12 @@ fun SettingsScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
-                        Text("Set")
+                        Text(stringResource(R.string.action_set))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showTimePicker = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
@@ -345,13 +360,10 @@ fun SettingsScreen(
         if (showPermissionDeniedDialog) {
             AlertDialog(
                 onDismissRequest = { showPermissionDeniedDialog = false },
-                title = { Text("Notification Permission Required", color = accent) },
-                text = {
-                    Text(
-                        "To receive daily reminders, you need to allow notifications for BP Logger.\n\n" +
-                                "Please enable notifications in the app settings."
-                    )
+                title = {
+                    Text(stringResource(R.string.settings_permission_title), color = accent)
                 },
+                text = { Text(stringResource(R.string.settings_permission_body)) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -365,12 +377,12 @@ fun SettingsScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
-                        Text("Open Settings")
+                        Text(stringResource(R.string.settings_open_settings))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showPermissionDeniedDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
@@ -382,11 +394,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.Summarize,
-            title = "Summary Notifications",
+            title = stringResource(R.string.settings_summary_title),
             tint = accent
         ) {
             Text(
-                "Receive periodic summaries of your blood pressure readings.",
+                stringResource(R.string.settings_summary_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -397,7 +409,10 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Enable Summary", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.settings_enable_summary),
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 Switch(
                     checked = summaryEnabled,
                     onCheckedChange = { enabled ->
@@ -411,17 +426,20 @@ fun SettingsScreen(
             if (summaryEnabled) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Frequency",
+                    stringResource(R.string.medication_field_frequency),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("weekly" to "Weekly", "monthly" to "Monthly").forEach { (freq, label) ->
+                    listOf(
+                        "weekly" to R.string.settings_frequency_weekly,
+                        "monthly" to R.string.settings_frequency_monthly
+                    ).forEach { (freq, labelRes) ->
                         FilterChip(
                             selected = summaryFrequency == freq,
                             onClick = { viewModel.updateSummaryFrequency(context, freq) },
-                            label = { Text(label) },
+                            label = { Text(stringResource(labelRes)) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent.copy(alpha = 0.15f),
                                 selectedLabelColor = accent
@@ -437,21 +455,25 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.Palette,
-            title = "Theme",
+            title = stringResource(R.string.settings_theme_title),
             tint = accent
         ) {
             Text(
-                "Choose your preferred appearance.",
+                stringResource(R.string.settings_theme_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("light" to "Light", "dark" to "Dark", "system" to "System").forEach { (mode, label) ->
+                listOf(
+                    "light" to R.string.settings_theme_light,
+                    "dark" to R.string.settings_theme_dark,
+                    "system" to R.string.settings_theme_system
+                ).forEach { (mode, labelRes) ->
                     FilterChip(
                         selected = currentTheme == mode,
                         onClick = { viewModel.updateThemeMode(mode) },
-                        label = { Text(label) },
+                        label = { Text(stringResource(labelRes)) },
                         leadingIcon = {
                             when (mode) {
                                 "light" -> Icon(Icons.Default.LightMode, null, modifier = Modifier.size(16.dp))
@@ -472,12 +494,6 @@ fun SettingsScreen(
         // ── Backup & Restore (Local) ─────────────────────────────
         val backupStatus by viewModel.backupStatus.collectAsState()
 
-        val exportLauncher = rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/json")
-        ) { uri ->
-            uri?.let { viewModel.exportBackup(context, it) }
-        }
-
         val importLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument()
         ) { uri ->
@@ -486,11 +502,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.SaveAlt,
-            title = "Backup & Restore",
+            title = stringResource(R.string.settings_backup_title),
             tint = accent
         ) {
             Text(
-                "Export all data to a JSON file or restore from a backup.",
+                stringResource(R.string.settings_backup_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -500,21 +516,21 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = { exportLauncher.launch("bp_logger_backup.json") },
+                    onClick = { viewModel.backupToDownloads(context) },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = accent)
                 ) {
                     Icon(Icons.Default.Upload, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Export")
+                    Text(stringResource(R.string.settings_backup_button))
                 }
                 OutlinedButton(
-                    onClick = { importLauncher.launch(arrayOf("application/json")) },
+                    onClick = { importLauncher.launch(arrayOf("application/octet-stream", "*/*")) },
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Default.Download, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Import")
+                    Text(stringResource(R.string.settings_restore_button))
                 }
             }
 
@@ -564,11 +580,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.Description,
-            title = "Export Data",
+            title = stringResource(R.string.settings_export_title),
             tint = accent
         ) {
             Text(
-                "Export your BP records as CSV or PDF for sharing with your doctor.",
+                stringResource(R.string.settings_export_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -582,13 +598,13 @@ fun SettingsScreen(
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = accent)
                 ) {
-                    Text("Export CSV")
+                    Text(stringResource(R.string.settings_export_csv))
                 }
                 OutlinedButton(
                     onClick = { pdfExportLauncher.launch("bp_records.pdf") },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Export PDF")
+                    Text(stringResource(R.string.settings_export_pdf))
                 }
             }
         }
@@ -598,11 +614,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.LocalHospital,
-            title = "Doctor Report",
+            title = stringResource(R.string.settings_doctor_report_title),
             tint = accent
         ) {
             Text(
-                "Generate a comprehensive report for your doctor with averages, trends, and classification breakdown.",
+                stringResource(R.string.settings_doctor_report_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -614,13 +630,13 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.Default.LocalHospital, null)
                 Spacer(Modifier.width(8.dp))
-                Text("Generate Doctor Report")
+                Text(stringResource(R.string.settings_doctor_report_button))
             }
         }
 
         // Doctor Report Dialog
         if (showDoctorReportDialog) {
-            val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+            val dateFormat = SimpleDateFormat("dd/MM/yyyy", LocalLocale.current.platformLocale)
             var patientName by remember { mutableStateOf("") }
             var patientDob by remember { mutableStateOf("") }
             var startDateStr by remember {
@@ -643,20 +659,22 @@ fun SettingsScreen(
 
             AlertDialog(
                 onDismissRequest = { showDoctorReportDialog = false },
-                title = { Text("Doctor Report", color = accent) },
+                title = {
+                    Text(stringResource(R.string.settings_doctor_report_title), color = accent)
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         OutlinedTextField(
                             value = patientName,
                             onValueChange = { patientName = it },
-                            label = { Text("Patient Name (optional)") },
+                            label = { Text(stringResource(R.string.settings_patient_name)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                         OutlinedTextField(
                             value = patientDob,
                             onValueChange = { patientDob = it },
-                            label = { Text("Date of Birth (optional)") },
+                            label = { Text(stringResource(R.string.settings_patient_dob)) },
                             placeholder = { Text("dd/MM/yyyy") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -665,7 +683,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = startDateStr,
                                 onValueChange = { startDateStr = it },
-                                label = { Text("From") },
+                                label = { Text(stringResource(R.string.settings_range_from)) },
                                 placeholder = { Text("dd/MM/yyyy") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -673,7 +691,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = endDateStr,
                                 onValueChange = { endDateStr = it },
-                                label = { Text("To") },
+                                label = { Text(stringResource(R.string.settings_range_to)) },
                                 placeholder = { Text("dd/MM/yyyy") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -686,11 +704,13 @@ fun SettingsScreen(
                         onClick = { doctorReportLauncher.launch("bp_doctor_report.pdf") },
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
-                        Text("Generate")
+                        Text(stringResource(R.string.action_generate))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDoctorReportDialog = false }) { Text("Cancel") }
+                    TextButton(onClick = { showDoctorReportDialog = false }) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 }
             )
         }
@@ -701,12 +721,11 @@ fun SettingsScreen(
 
         SettingsSection(
             icon = Icons.Default.CloudDownload,
-            title = "Restore from Google Sheet",
+            title = stringResource(R.string.settings_sheet_restore_title),
             tint = accent
         ) {
             Text(
-                "Pull records from your synced Google Sheet back into the app. " +
-                        "Existing records will be skipped.",
+                stringResource(R.string.settings_sheet_restore_description),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -728,13 +747,13 @@ fun SettingsScreen(
                     Icon(Icons.Default.CloudDownload, null)
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Restore Now")
+                Text(stringResource(R.string.settings_restore_now))
             }
 
             if (settings?.googleAccountEmail.isNullOrEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Sign in with Google in the Sync tab first.",
+                    stringResource(R.string.settings_sign_in_first),
                     style = MaterialTheme.typography.bodySmall,
                     color = BPRed.copy(alpha = 0.7f)
                 )
@@ -794,15 +813,9 @@ fun SettingsScreen(
             AlertDialog(
                 onDismissRequest = { showRestoreConfirmDialog = false },
                 title = {
-                    Text("Restore Records", color = accent)
+                    Text(stringResource(R.string.settings_restore_confirm_title), color = accent)
                 },
-                text = {
-                    Text(
-                        "This will pull all records from your Google Sheet and add any that don't already exist in the app.\n\n" +
-                                "Existing records will be skipped (no duplicates).\n\n" +
-                                "Continue?"
-                    )
-                },
+                text = { Text(stringResource(R.string.settings_restore_confirm_body)) },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -812,38 +825,20 @@ fun SettingsScreen(
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accent)
                     ) {
-                        Text("Restore")
+                        Text(stringResource(R.string.settings_restore_button))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showRestoreConfirmDialog = false }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.action_cancel))
                     }
                 }
             )
         }
 
-        // ── App Update ──────────────────────────────────────────
-        SettingsSection(
-            icon = Icons.Default.SystemUpdate,
-            title = "App Update",
-            tint = MaterialTheme.colorScheme.primary
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { scope.launch { AppUpdateManager.checkForUpdate(context as Activity, true) } },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Check for Updates", style = MaterialTheme.typography.bodyMedium)
-                Icon(Icons.Default.ChevronRight, null)
-            }
-        }
-
         Spacer(Modifier.height(32.dp))
         Text(
-            text = "BP Logger v${AppUpdateManager.getCurrentVersionName(context)}",
+            text = stringResource(R.string.settings_app_version, appVersionName(context)),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f),
             modifier = Modifier.align(Alignment.CenterHorizontally)
@@ -851,15 +846,23 @@ fun SettingsScreen(
     }
 }
 
-/** Format hour/minute to readable time string */
+/** Installed version name, for the footer. Updates are delivered by Play, not by the app. */
+private fun appVersionName(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+} catch (_: PackageManager.NameNotFoundException) {
+    "?"
+}
+
+/** Format hour/minute to a readable 12-hour time. */
+@Composable
 private fun formatTime(hour: Int, minute: Int): String {
-    val amPm = if (hour < 12) "AM" else "PM"
+    val amPm = stringResource(if (hour < 12) R.string.time_am else R.string.time_pm)
     val displayHour = when {
         hour == 0 -> 12
         hour > 12 -> hour - 12
         else -> hour
     }
-    return "%d:%02d %s".format(displayHour, minute, amPm)
+    return stringResource(R.string.settings_reminder_time_value, displayHour, minute, amPm)
 }
 
 @Composable

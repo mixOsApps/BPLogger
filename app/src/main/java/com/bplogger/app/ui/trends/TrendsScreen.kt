@@ -5,28 +5,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bplogger.app.R
 import com.bplogger.app.ViewModelFactory
 import com.bplogger.app.ui.theme.*
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
+import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.common.fill
-import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.common.Fill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -57,7 +60,7 @@ fun TrendsScreen(factory: ViewModelFactory) {
         if (sortedRecords.isNotEmpty()) {
             withContext(Dispatchers.Default) {
                 modelProducer.runTransaction {
-                    lineSeries {
+                    lineModel {
                         series(sortedRecords.map { it.systolic.toFloat() })
                         series(sortedRecords.map { it.diastolic.toFloat() })
                         series(sortedRecords.map { it.heartRate.toFloat() })
@@ -75,7 +78,7 @@ fun TrendsScreen(factory: ViewModelFactory) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            "BP Trends",
+            stringResource(R.string.trends_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             color = accent
@@ -94,13 +97,13 @@ fun TrendsScreen(factory: ViewModelFactory) {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            "High Blood Pressure Alert",
+                            stringResource(R.string.trends_alert_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = BPRed
                         )
                         Text(
-                            "Recent readings exceed your alert thresholds. Please consult your doctor.",
+                            stringResource(R.string.trends_alert_body),
                             style = MaterialTheme.typography.bodySmall,
                             color = BPRed.copy(alpha = 0.8f)
                         )
@@ -122,21 +125,21 @@ fun TrendsScreen(factory: ViewModelFactory) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     // Legend
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LegendItem(BPRed, "Systolic")
-                        LegendItem(BPYellow, "Diastolic")
-                        LegendItem(BPGreen, "Heart Rate")
+                        LegendItem(BPRed, stringResource(R.string.record_field_systolic))
+                        LegendItem(BPYellow, stringResource(R.string.record_field_diastolic))
+                        LegendItem(BPGreen, stringResource(R.string.record_field_heart_rate))
                     }
                     Spacer(Modifier.height(12.dp))
 
                     // Build line objects (not @Composable, so construct directly)
                     val systolicLine = LineCartesianLayer.Line(
-                        fill = LineCartesianLayer.LineFill.single(fill(BPRed))
+                        fill = LineCartesianLayer.LineFill.single(Fill(BPRed))
                     )
                     val diastolicLine = LineCartesianLayer.Line(
-                        fill = LineCartesianLayer.LineFill.single(fill(BPYellow))
+                        fill = LineCartesianLayer.LineFill.single(Fill(BPYellow))
                     )
                     val heartRateLine = LineCartesianLayer.Line(
-                        fill = LineCartesianLayer.LineFill.single(fill(BPGreen))
+                        fill = LineCartesianLayer.LineFill.single(Fill(BPGreen))
                     )
 
                     CartesianChartHost(
@@ -168,13 +171,13 @@ fun TrendsScreen(factory: ViewModelFactory) {
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            Icons.Default.ShowChart,
+                            Icons.AutoMirrored.Filled.ShowChart,
                             null,
                             tint = accent.copy(alpha = 0.3f),
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
-                            "No data for selected range",
+                            stringResource(R.string.trends_no_data),
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                         )
                     }
@@ -187,7 +190,11 @@ fun TrendsScreen(factory: ViewModelFactory) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        "Summary (${s.totalRecords} records)",
+                        pluralStringResource(
+                            R.plurals.trends_summary_title,
+                            s.totalRecords,
+                            s.totalRecords
+                        ),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -196,18 +203,18 @@ fun TrendsScreen(factory: ViewModelFactory) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatItem("Avg SYS", "${s.avgSystolic.toInt()}", BPRed)
-                        StatItem("Avg DIA", "${s.avgDiastolic.toInt()}", BPYellow)
-                        StatItem("Avg HR", "${s.avgHeartRate.toInt()}", BPGreen)
+                        StatItem(stringResource(R.string.trends_stat_avg_sys), "${s.avgSystolic.toInt()}", BPRed)
+                        StatItem(stringResource(R.string.trends_stat_avg_dia), "${s.avgDiastolic.toInt()}", BPYellow)
+                        StatItem(stringResource(R.string.trends_stat_avg_hr), "${s.avgHeartRate.toInt()}", BPGreen)
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        StatItem("Max SYS", "${s.maxSystolic}", BPRed.copy(alpha = 0.7f))
-                        StatItem("Min SYS", "${s.minSystolic}", BPGreen.copy(alpha = 0.7f))
-                        StatItem("High Alerts", "${s.highAlertCount}", BPRed)
+                        StatItem(stringResource(R.string.trends_stat_max_sys), "${s.maxSystolic}", BPRed.copy(alpha = 0.7f))
+                        StatItem(stringResource(R.string.trends_stat_min_sys), "${s.minSystolic}", BPGreen.copy(alpha = 0.7f))
+                        StatItem(stringResource(R.string.trends_stat_high_alerts), "${s.highAlertCount}", BPRed)
                     }
                     if (s.avgWeight != null || s.avgSpO2 != null) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
@@ -215,8 +222,20 @@ fun TrendsScreen(factory: ViewModelFactory) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
-                            s.avgWeight?.let { StatItem("Avg Weight", "${"%.1f".format(it)} kg", accent) }
-                            s.avgSpO2?.let { StatItem("Avg SpO2", "${it.toInt()}%", accent) }
+                            s.avgWeight?.let {
+                                StatItem(
+                                    stringResource(R.string.trends_stat_avg_weight),
+                                    stringResource(R.string.home_weight_kg, "%.1f".format(it)),
+                                    accent
+                                )
+                            }
+                            s.avgSpO2?.let {
+                                StatItem(
+                                    stringResource(R.string.trends_stat_avg_spo2),
+                                    stringResource(R.string.home_spo2_value_percent, it.toInt()),
+                                    accent
+                                )
+                            }
                         }
                     }
                 }
@@ -235,7 +254,11 @@ fun TrendsScreen(factory: ViewModelFactory) {
                     Icon(Icons.Default.NotificationsActive, null, tint = BPYellow)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Alert thresholds: SYS \u2265 ${s.systolicAlertThreshold} or DIA \u2265 ${s.diastolicAlertThreshold} mmHg. Configure in Settings.",
+                        stringResource(
+                            R.string.trends_threshold_info,
+                            s.systolicAlertThreshold,
+                            s.diastolicAlertThreshold
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
@@ -282,23 +305,28 @@ fun DateRangeSelector(
     onPreset: (Int) -> Unit,
     onCustomRange: (Long, Long) -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("dd MMM yy", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd MMM yy", LocalLocale.current.platformLocale)
     val accent = MaterialTheme.accentColor
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text(
-                "Date Range",
+                stringResource(R.string.trends_date_range),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(7 to "7D", 30 to "30D", 90 to "90D", 365 to "1Y").forEach { (days, label) ->
+                listOf(
+                    7 to R.string.trends_range_7d,
+                    30 to R.string.trends_range_30d,
+                    90 to R.string.trends_range_90d,
+                    365 to R.string.trends_range_1y
+                ).forEach { (days, labelRes) ->
                     FilterChip(
                         selected = false,
                         onClick = { onPreset(days) },
-                        label = { Text(label) },
+                        label = { Text(stringResource(labelRes)) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = accent.copy(alpha = 0.1f),
                             labelColor = accent
@@ -308,7 +336,11 @@ fun DateRangeSelector(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "${dateFormat.format(Date(currentRange.startMs))} \u2192 ${dateFormat.format(Date(currentRange.endMs))}",
+                stringResource(
+                    R.string.trends_date_range_value,
+                    dateFormat.format(Date(currentRange.startMs)),
+                    dateFormat.format(Date(currentRange.endMs))
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )

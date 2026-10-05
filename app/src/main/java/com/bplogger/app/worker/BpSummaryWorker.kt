@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.*
 import com.bplogger.app.BpLoggerApplication
+import com.bplogger.app.R
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.SettingsRepository
 import com.bplogger.app.domain.model.BpClassifier
@@ -32,10 +33,10 @@ class BpSummaryWorker(context: Context, workerParams: WorkerParameters) : Corout
         fun createNotificationChannel(context: Context) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "BP Summary Notifications",
+                context.getString(R.string.notif_channel_summary),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Weekly or monthly blood pressure summary"
+                description = context.getString(R.string.notif_channel_summary_description)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -76,8 +77,12 @@ class BpSummaryWorker(context: Context, workerParams: WorkerParameters) : Corout
         val settings = settingsRepository.settings.firstOrNull() ?: return Result.success()
         if (!settings.summaryNotificationEnabled) return Result.success()
 
-        val days = if (settings.summaryFrequency == "monthly") 30 else 7
-        val periodLabel = if (settings.summaryFrequency == "monthly") "Monthly" else "Weekly"
+        val monthly = settings.summaryFrequency == "monthly"
+        val days = if (monthly) 30 else 7
+        val res = applicationContext.resources
+        val title = applicationContext.getString(
+            if (monthly) R.string.notif_summary_title_monthly else R.string.notif_summary_title_weekly
+        )
         val cutoff = System.currentTimeMillis() - (days.toLong() * 24 * 60 * 60 * 1000)
 
         val allRecords = bpRepository.getAllRecordsList()
@@ -85,8 +90,8 @@ class BpSummaryWorker(context: Context, workerParams: WorkerParameters) : Corout
 
         if (records.isEmpty()) {
             sendNotification(
-                "$periodLabel BP Summary",
-                "No readings recorded in the past $days days. Don't forget to log your blood pressure!"
+                title,
+                res.getQuantityString(R.plurals.notif_summary_empty, days, days)
             )
             return Result.success()
         }
@@ -97,12 +102,22 @@ class BpSummaryWorker(context: Context, workerParams: WorkerParameters) : Corout
         val highAlerts = records.count { BpClassifier.isHighAlert(it.systolic, it.diastolic) }
 
         val message = buildString {
-            append("Avg BP: $avgSys/$avgDia mmHg | HR: $avgHr bpm")
-            append(" | ${records.size} readings")
-            if (highAlerts > 0) append(" | $highAlerts high alerts")
+            append(applicationContext.getString(R.string.notif_summary_averages, avgSys, avgDia, avgHr))
+            append(
+                res.getQuantityString(
+                    R.plurals.notif_summary_reading_count, records.size, records.size
+                )
+            )
+            if (highAlerts > 0) {
+                append(
+                    res.getQuantityString(
+                        R.plurals.notif_summary_alert_count, highAlerts, highAlerts
+                    )
+                )
+            }
         }
 
-        sendNotification("$periodLabel BP Summary", message)
+        sendNotification(title, message)
         return Result.success()
     }
 

@@ -11,12 +11,15 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.bplogger.app.R
 import com.bplogger.app.data.db.Medication
 import com.bplogger.app.ui.theme.*
 import java.text.SimpleDateFormat
@@ -35,11 +38,14 @@ fun MedicationScreen(factory: ViewModelProvider.Factory) {
 
     val accent = MaterialTheme.accentColor
 
+    val deletedMessage = stringResource(R.string.medication_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+
     LaunchedEffect(deletedMedication) {
         if (deletedMedication != null) {
             val result = snackbarHostState.showSnackbar(
-                message = "Medication deleted",
-                actionLabel = "Undo",
+                message = deletedMessage,
+                actionLabel = undoLabel,
                 duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -58,7 +64,10 @@ fun MedicationScreen(factory: ViewModelProvider.Factory) {
                 containerColor = accent,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Medication")
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = stringResource(R.string.medication_add)
+                )
             }
         }
     ) { padding ->
@@ -69,14 +78,14 @@ fun MedicationScreen(factory: ViewModelProvider.Factory) {
                 .padding(16.dp)
         ) {
             Text(
-                "Medications",
+                stringResource(R.string.medication_title),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = accent
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                "Track your medications to see them alongside BP readings.",
+                stringResource(R.string.medication_subtitle),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
             )
@@ -96,12 +105,12 @@ fun MedicationScreen(factory: ViewModelProvider.Factory) {
                         )
                         Spacer(Modifier.height(16.dp))
                         Text(
-                            "No medications yet",
+                            stringResource(R.string.medication_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                         )
                         Text(
-                            "Tap + to add your first medication",
+                            stringResource(R.string.medication_empty_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
                         )
@@ -154,7 +163,7 @@ fun MedicationCard(
     onDelete: () -> Unit,
     onToggleActive: () -> Unit
 ) {
-    val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd MMM yyyy", LocalLocale.current.platformLocale)
     val accent = MaterialTheme.accentColor
 
     Card(
@@ -196,13 +205,23 @@ fun MedicationCard(
                     else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
                 Text(
-                    "${medication.dosage} - ${Medication.frequencyLabel(medication.frequency)}",
+                    stringResource(
+                        R.string.medication_dosage_frequency,
+                        medication.dosage,
+                        frequencyLabel(medication.frequency)
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
+                val startText = dateFormat.format(Date(medication.startDate))
                 Text(
-                    "Started: ${dateFormat.format(Date(medication.startDate))}" +
-                            (medication.endDate?.let { " - ${dateFormat.format(Date(it))}" } ?: ""),
+                    medication.endDate?.let {
+                        stringResource(
+                            R.string.medication_started_range,
+                            startText,
+                            dateFormat.format(Date(it))
+                        )
+                    } ?: stringResource(R.string.medication_started, startText),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
@@ -229,7 +248,7 @@ fun MedicationCard(
                 ) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(R.string.action_delete),
                         tint = BPRed.copy(alpha = 0.6f),
                         modifier = Modifier.size(20.dp)
                     )

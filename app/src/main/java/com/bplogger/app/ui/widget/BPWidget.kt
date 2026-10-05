@@ -25,6 +25,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.bplogger.app.MainActivity
+import com.bplogger.app.R
 import androidx.glance.layout.Column
 
 class BPWidget : GlanceAppWidget() {
@@ -79,7 +80,7 @@ class BPWidget : GlanceAppWidget() {
                     horizontalAlignment = Alignment.Horizontal.CenterHorizontally
                 ) {
                     Text(
-                        text = "BP",
+                        text = context.getString(R.string.widget_button_line1),
                         style = TextStyle(
                             color = TextColorProvider,
                             fontSize = 25.sp,
@@ -88,7 +89,7 @@ class BPWidget : GlanceAppWidget() {
                         )
                     )
                     Text(
-                        text = "Logger",
+                        text = context.getString(R.string.widget_button_line2),
                         style = TextStyle(
                             color = TextColorProvider,
                             fontSize = 13.sp,

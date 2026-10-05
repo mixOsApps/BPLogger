@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.BPLogger" parent="Theme.AppCompat.DayNight.NoActionBar" />
+    <!--
+        The app is pure Compose on a ComponentActivity and never declares AppCompat, so this
+        deliberately uses a platform parent rather than depending on AppCompat arriving
+        transitively. values-night/ carries the dark counterpart.
+
+        windowBackground is pinned to the exact colour Compose paints so a cold start does not
+        flash a different shade before the first frame.
+    -->
+    <style name="Theme.BPLogger" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:colorBackground">@color/window_background</item>
+        <!-- MainActivity drives the system bars through enableEdgeToEdge. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

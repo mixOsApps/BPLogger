@@ -3,7 +3,6 @@ package com.bplogger.app.data.sync
 import com.bplogger.app.data.db.BpRecord
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.SettingsRepository
-import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import kotlinx.coroutines.flow.first
 
 class SyncStatusManager(
@@ -15,7 +14,7 @@ class SyncStatusManager(
 
     fun isSyncInProgress(): Boolean = syncInProgress
 
-    suspend fun startInlineSync(account: GoogleSignInAccount, onLog: (String) -> Unit) {
+    suspend fun startInlineSync(accountName: String, onLog: (String) -> Unit) {
         if (syncInProgress) return
         syncInProgress = true
 
@@ -28,17 +27,17 @@ class SyncStatusManager(
 
             if (spreadsheetId.isNullOrEmpty()) {
                 onLog("Creating new Google Sheet...")
-                spreadsheetId = googleSheetsManager.createSpreadsheet(account)
-                settingsRepository.updateGoogleAccount(account.email, spreadsheetId)
+                spreadsheetId = googleSheetsManager.createSpreadsheet(accountName)
+                settingsRepository.updateGoogleAccount(accountName, spreadsheetId)
                 onLog("Sheet created: BPLogger_Data")
             }
 
             // Step 1: Fetch existing IDs from the Google Sheet
             onLog("Checking Google Sheet for existing records...")
-            val existingIds = googleSheetsManager.fetchExistingIds(account, spreadsheetId)
+            val existingIds = googleSheetsManager.fetchExistingIds(accountName, spreadsheetId)
 
             // Step 2: Find records to push (in app but not on sheet)
-            val recordsToSync = allRecords.filter { it.id !in existingIds }
+            val recordsToSync = SyncPlanner.recordsToPush(allRecords, existingIds)
 
             if (recordsToSync.isEmpty()) {
                 // Mark all as synced locally
@@ -54,7 +53,7 @@ class SyncStatusManager(
             // Step 3: Push new records
             if (recordsToSync.isNotEmpty()) {
                 onLog("Syncing ${recordsToSync.size} new record(s)...")
-                googleSheetsManager.pushRecords(account, spreadsheetId, recordsToSync)
+                googleSheetsManager.pushRecords(accountName, spreadsheetId, recordsToSync)
                 
                 val ids = recordsToSync.map { it.id }
                 bpRepository.markAsSynced(ids, System.currentTimeMillis())
@@ -80,7 +79,7 @@ class SyncStatusManager(
         }
     }
 
-    suspend fun restoreFromSheet(account: GoogleSignInAccount, onLog: (String) -> Unit): Pair<Int, Int> {
+    suspend fun restoreFromSheet(accountName: String, onLog: (String) -> Unit): Pair<Int, Int> {
         val settings = settingsRepository.settings.first()
         val spreadsheetId = settings.googleSpreadsheetId
 
@@ -92,7 +91,7 @@ class SyncStatusManager(
         onLog("Connecting to Google Sheet...")
 
         // Step 1: Fetch all records from sheet
-        val remoteRecords = googleSheetsManager.fetchAllRecords(account, spreadsheetId)
+        val remoteRecords = googleSheetsManager.fetchAllRecords(accountName, spreadsheetId)
         if (remoteRecords.isEmpty()) {
             onLog("No records found on Google Sheet.")
             return Pair(0, 0)
@@ -106,7 +105,7 @@ class SyncStatusManager(
         val localIds = localRecords.map { it.id }.toSet()
 
         // Step 3: Filter out records that already exist locally
-        val newRecords = remoteRecords.filter { it.id !in localIds }
+        val newRecords = SyncPlanner.recordsToRestore(remoteRecords, localIds)
         val skippedCount = remoteRecords.size - newRecords.size
 
         if (newRecords.isEmpty()) {

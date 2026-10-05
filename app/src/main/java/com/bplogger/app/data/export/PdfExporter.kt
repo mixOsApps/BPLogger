@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import androidx.core.graphics.toColorInt
 import com.bplogger.app.data.db.BpRecord
 import com.bplogger.app.data.db.Medication
 import com.bplogger.app.domain.model.BpCategory
@@ -20,7 +21,7 @@ object PdfExporter {
     private const val LINE_HEIGHT = 16f
 
     private val titlePaint = Paint().apply {
-        textSize = 20f; isFakeBoldText = true; color = Color.parseColor("#D32F2F")
+        textSize = 20f; isFakeBoldText = true; color = "#D32F2F".toColorInt()
     }
     private val headerPaint = Paint().apply {
         textSize = 12f; isFakeBoldText = true; color = Color.DKGRAY
@@ -314,11 +315,11 @@ object PdfExporter {
 
     private fun categoryColor(category: BpCategory): Int {
         return when (category) {
-            BpCategory.NORMAL -> Color.parseColor("#388E3C")
-            BpCategory.ELEVATED -> Color.parseColor("#FBC02D")
-            BpCategory.HIGH_STAGE_1 -> Color.parseColor("#E65100")
-            BpCategory.HIGH_STAGE_2 -> Color.parseColor("#D32F2F")
-            BpCategory.CRISIS -> Color.parseColor("#880E4F")
+            BpCategory.NORMAL -> "#388E3C".toColorInt()
+            BpCategory.ELEVATED -> "#FBC02D".toColorInt()
+            BpCategory.HIGH_STAGE_1 -> "#E65100".toColorInt()
+            BpCategory.HIGH_STAGE_2 -> "#D32F2F".toColorInt()
+            BpCategory.CRISIS -> "#880E4F".toColorInt()
         }
     }
 }

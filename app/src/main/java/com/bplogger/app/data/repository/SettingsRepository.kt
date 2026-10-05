@@ -18,6 +18,8 @@ data class AppSettings(
     val appsScriptUrl: String = "",
     val googleAccountEmail: String? = null,
     val googleSpreadsheetId: String? = null,
+    /** Set when Sheets authorization has lapsed and only the user can restore it. */
+    val syncNeedsReauth: Boolean = false,
     val lastSyncedAt: Long = 0L,
     val themeMode: String = "system",          // "light", "dark", "system"
     val reminderEnabled: Boolean = false,
@@ -37,6 +39,7 @@ class SettingsRepository(private val context: Context) {
         val APPS_SCRIPT_URL = stringPreferencesKey("apps_script_url")
         val GOOGLE_ACCOUNT_EMAIL = stringPreferencesKey("google_account_email")
         val GOOGLE_SPREADSHEET_ID = stringPreferencesKey("google_spreadsheet_id")
+        val SYNC_NEEDS_REAUTH = booleanPreferencesKey("sync_needs_reauth")
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
@@ -56,6 +59,7 @@ class SettingsRepository(private val context: Context) {
             appsScriptUrl = prefs[APPS_SCRIPT_URL] ?: "",
             googleAccountEmail = prefs[GOOGLE_ACCOUNT_EMAIL],
             googleSpreadsheetId = prefs[GOOGLE_SPREADSHEET_ID],
+            syncNeedsReauth = prefs[SYNC_NEEDS_REAUTH] ?: false,
             lastSyncedAt = prefs[LAST_SYNCED_AT] ?: 0L,
             themeMode = prefs[THEME_MODE] ?: "system",
             reminderEnabled = prefs[REMINDER_ENABLED] ?: false,
@@ -109,6 +113,15 @@ class SettingsRepository(private val context: Context) {
             if (email != null) it[GOOGLE_ACCOUNT_EMAIL] = email else it.remove(GOOGLE_ACCOUNT_EMAIL)
             if (spreadsheetId != null) it[GOOGLE_SPREADSHEET_ID] = spreadsheetId else it.remove(GOOGLE_SPREADSHEET_ID)
         }
+    }
+
+    /**
+     * Records whether the Sheets grant has lapsed. The background worker sets this when it
+     * hits an authorization error it cannot resolve without the user, and the Sync screen
+     * turns it into a visible "sign in again" prompt.
+     */
+    suspend fun updateSyncNeedsReauth(needsReauth: Boolean) {
+        context.dataStore.edit { it[SYNC_NEEDS_REAUTH] = needsReauth }
     }
 
     suspend fun updateLastSyncedAt(time: Long) {
