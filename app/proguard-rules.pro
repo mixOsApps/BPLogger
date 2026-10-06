@@ -14,6 +14,13 @@
 # ── Google ML Kit Text Recognition ─────────────────────────
 -keep class com.google.mlkit.vision.text.** { *; }
 -keep class com.google.android.gms.internal.mlkit_vision_text.** { *; }
+# MlKitInitProvider wires components by reflection; R8 strips them otherwise
+-keep class com.google.mlkit.common.** { *; }
+-keep class com.google.mlkit.vision.common.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }
+-keep class com.google.android.gms.internal.mlkit_common.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar
+-keep class * implements com.google.android.gms.common.api.internal.ComponentRegistrar
 
 # ── AndroidX Navigation Component ──────────────────────────
 -keep class androidx.navigation.** { *; }
