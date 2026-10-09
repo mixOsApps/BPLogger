@@ -3,6 +3,7 @@ package com.bplogger.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
@@ -109,6 +110,21 @@ fun BPLoggerApp(openAddRecord: Boolean = false) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val app = (navController.context.applicationContext as BpLoggerApplication)
+
+    // Back on the top-level screen asks before leaving the app.
+    var showExitDialog by remember { mutableStateOf(false) }
+    val atRoot = remember(navBackStackEntry) { navController.previousBackStackEntry == null }
+    BackHandler(enabled = atRoot) { showExitDialog = true }
+    if (showExitDialog) {
+        val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+        AlertDialog(
+            onDismissRequest = { showExitDialog = false },
+            title = { Text(stringResource(R.string.exit_confirmation_title)) },
+            text = { Text(stringResource(R.string.exit_confirmation_message)) },
+            confirmButton = { TextButton(onClick = { showExitDialog = false; activity?.finish() }) { Text(stringResource(R.string.exit_yes)) } },
+            dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.exit_no)) } }
+        )
+    }
     val viewModelFactory = ViewModelFactory(
         app,
         app.bpRepository,
