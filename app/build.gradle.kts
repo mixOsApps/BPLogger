@@ -38,8 +38,10 @@ android {
         applicationId = "com.bplogger.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 15
-        versionName = "2.1.0"
+        versionCode = 16
+        versionName = "2.2.0"
+        // -PtestVersionCode=99 builds the "newer" APK for the update drills; normal builds use the lines above.
+        (project.findProperty("testVersionCode") as String?)?.toInt()?.let { versionCode = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Credential Manager's Google sign-in needs an OAuth *Web* client ID; the Android
@@ -51,6 +53,9 @@ android {
             "\"" + localProperties.getProperty("GOOGLE_WEB_CLIENT_ID").orEmpty() + "\""
         )
         
+        // Test feed for the update drills: only from -PupdateTestFeed=<url> on the command line; a plain build leaves it empty.
+        buildConfigField("String", "UPDATE_FEED_URL", "\"" + (project.findProperty("updateTestFeed") as String?).orEmpty() + "\"")
+
         // Room schema export location
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")

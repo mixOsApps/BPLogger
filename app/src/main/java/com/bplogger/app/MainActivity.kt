@@ -1,6 +1,15 @@
 package com.bplogger.app
 
+import android.content.Intent
 import android.os.Bundle
+import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
+import com.bplogger.app.update.UpdateFiles
+import com.bplogger.app.update.UpdateNotifications
+import com.bplogger.app.update.UpdateState
+import com.bplogger.app.update.UpdateViewModel
+import com.bplogger.app.ui.update.UpdateDialogs
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -52,9 +61,26 @@ val bottomNavItems = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+
+    private val updateViewModel: UpdateViewModel by viewModels { UpdateViewModel.Factory(applicationContext) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val openAddRecord = intent?.action == "com.bplogger.app.ACTION_ADD_RECORD"
+
+        handleUpdateIntent(intent)
+        if (savedInstanceState == null) {
+            UpdateFiles.justUpdatedName(this)?.let {
+                android.widget.Toast.makeText(this, getString(R.string.update_done_toast, it), android.widget.Toast.LENGTH_LONG).show()
+                UpdateFiles.setJustUpdatedName(this, null)
+            }
+        }
+        // A verified update already on disk is READY again (no network, no second download), then the
+        // auto check runs. Only on a fresh start: a rotation must not re-run the check.
+        lifecycleScope.launch {
+            UpdateFiles.restoreReadyState(applicationContext)
+            if (savedInstanceState == null) updateViewModel.autoCheck()
+        }
 
         setContent {
             val app = applicationContext as BpLoggerApplication
@@ -97,15 +123,43 @@ class MainActivity : ComponentActivity() {
             }
 
             BPLoggerTheme(themeMode = themeMode) {
-                BPLoggerApp(openAddRecord = openAddRecord)
+                BPLoggerApp(openAddRecord = openAddRecord, updateViewModel = updateViewModel)
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        UpdateState.visibleScreens++
+    }
+
+    override fun onStop() {
+        super.onStop()
+        UpdateState.visibleScreens--
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUpdateIntent(intent)
+    }
+
+    /** The progress / ready notifications bring their dialog back. */
+    private fun handleUpdateIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotifications.EXTRA_SHOW_UPDATE_PROGRESS, false) == true) {
+            UpdateState.setProgressHidden(false)
+            intent.removeExtra(UpdateNotifications.EXTRA_SHOW_UPDATE_PROGRESS)
+        }
+        if (intent?.getBooleanExtra(UpdateNotifications.EXTRA_SHOW_UPDATE_READY, false) == true) {
+            UpdateState.setReadyPromptShown(false)
+            intent.removeExtra(UpdateNotifications.EXTRA_SHOW_UPDATE_READY)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BPLoggerApp(openAddRecord: Boolean = false) {
+fun BPLoggerApp(openAddRecord: Boolean = false, updateViewModel: UpdateViewModel) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -125,6 +179,8 @@ fun BPLoggerApp(openAddRecord: Boolean = false) {
             dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.exit_no)) } }
         )
     }
+    // The update dialogs show on every screen; hidden while the exit dialog is up so the two never stack.
+    UpdateDialogs(updateViewModel, suppressed = showExitDialog)
     val viewModelFactory = ViewModelFactory(
         app,
         app.bpRepository,
@@ -200,7 +256,8 @@ fun BPLoggerApp(openAddRecord: Boolean = false) {
                     factory = viewModelFactory,
                     onNavigateToMedications = {
                         navController.navigate(Screen.Medication.route)
-                    }
+                    },
+                    updateViewModel = updateViewModel
                 )
             }
             composable(Screen.Medication.route) { MedicationScreen(factory = viewModelFactory) }

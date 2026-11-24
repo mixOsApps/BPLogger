@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bplogger.app.R
 import com.bplogger.app.ViewModelFactory
+import com.bplogger.app.update.ManualResult
+import com.bplogger.app.update.UpdateLogic
+import com.bplogger.app.update.UpdatePhase
+import com.bplogger.app.update.UpdateViewModel
 import com.bplogger.app.ui.theme.BPRed
 import com.bplogger.app.ui.theme.BPYellow
 import com.bplogger.app.ui.theme.accentColor
@@ -41,7 +45,8 @@ import java.util.*
 @Composable
 fun SettingsScreen(
     factory: ViewModelFactory,
-    onNavigateToMedications: () -> Unit = {}
+    onNavigateToMedications: () -> Unit = {},
+    updateViewModel: UpdateViewModel? = null
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = factory)
     val settings by viewModel.settings.collectAsState()
@@ -836,6 +841,9 @@ fun SettingsScreen(
             )
         }
 
+        // ── Updates ─────────────────────────────────────────────
+        if (updateViewModel != null) UpdatesSection(updateViewModel, accent)
+
         Spacer(Modifier.height(32.dp))
         Text(
             text = stringResource(R.string.settings_app_version, appVersionName(context)),
@@ -846,7 +854,100 @@ fun SettingsScreen(
     }
 }
 
-/** Installed version name, for the footer. Updates are delivered by Play, not by the app. */
+/** Version row, Check for updates, the live download / ready state and the auto-check switch. */
+@Composable
+private fun UpdatesSection(updateViewModel: UpdateViewModel, accent: Color) {
+    val state by updateViewModel.state.collectAsState()
+    val dl by updateViewModel.download.collectAsState()
+    val autoCheck by updateViewModel.autoCheck.collectAsState()
+    val version = "${updateViewModel.installedVersionName} (${updateViewModel.installedVersionCode})"
+    val downloading = dl.phase == UpdatePhase.DOWNLOADING
+    val name = dl.info?.versionName.orEmpty()
+
+    SettingsSection(
+        icon = Icons.Default.SystemUpdate,
+        title = stringResource(R.string.update_card_title),
+        tint = accent
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.update_card_version, stringResource(R.string.app_name), version),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = updateViewModel::manualCheck, enabled = !state.checking && !downloading) {
+                if (state.checking) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.update_checking))
+                } else {
+                    Text(stringResource(R.string.update_check_button))
+                }
+            }
+        }
+        if (state.manualResult == ManualResult.UpToDate) {
+            Text(
+                stringResource(R.string.update_up_to_date, updateViewModel.installedVersionName),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+            )
+        }
+        when (dl.phase) {
+            UpdatePhase.DOWNLOADING -> {
+                val percent = UpdateLogic.percent(dl.done, dl.total)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.update_state_downloading, name), style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(6.dp))
+                if (percent >= 0) {
+                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().height(4.dp))
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        if (percent >= 0) stringResource(
+                            R.string.update_download_progress, UpdateLogic.megabytes(dl.done), UpdateLogic.megabytes(dl.total)
+                        ) else stringResource(R.string.update_download_progress_unknown, UpdateLogic.megabytes(dl.done)),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (percent >= 0) Text("$percent%", style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = updateViewModel::cancelDownload, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.update_cancel))
+                }
+            }
+            UpdatePhase.READY -> {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.update_state_ready, name), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = updateViewModel::install, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.update_install))
+                }
+            }
+            UpdatePhase.FAILED -> {
+                Spacer(Modifier.height(8.dp))
+                Text(dl.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                if (dl.info != null) {
+                    TextButton(onClick = updateViewModel::retry, modifier = Modifier.align(Alignment.End)) {
+                        Text(stringResource(R.string.update_retry))
+                    }
+                }
+            }
+            UpdatePhase.IDLE -> Unit
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(
+                stringResource(R.string.update_auto_check),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(checked = autoCheck, onCheckedChange = updateViewModel::setAutoCheck)
+        }
+    }
+}
+
+/** Installed version name, for the footer. */
 private fun appVersionName(context: Context): String = try {
     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 } catch (_: PackageManager.NameNotFoundException) {
