@@ -273,11 +273,56 @@
         <item quantity="other">Restore complete! %1$d new records added, %2$d already existed.</item>
     </plurals>
     <string name="backup_in_progress">Backing up…</string>
-    <!-- 1: the file name the backup was written to -->
-    <string name="backup_saved">Backup saved: %1$s</string>
+    <!-- 1: the file name the backup was written to, 2: what it holds, e.g. "7 readings, 2 medications" -->
+    <string name="backup_saved">Backup saved: %1$s\n%2$s</string>
     <string name="backup_failed">Backup failed: %1$s</string>
+    <string name="backup_checking">Checking the backup file…</string>
     <string name="backup_restoring">Restoring…</string>
-    <string name="backup_restore_complete">Restore complete! Restart the app to apply changes.</string>
+    <plurals name="backup_readings">
+        <item quantity="one">%1$d reading</item>
+        <item quantity="other">%1$d readings</item>
+    </plurals>
+    <plurals name="backup_medications">
+        <item quantity="one">%1$d medication</item>
+        <item quantity="other">%1$d medications</item>
+    </plurals>
+    <!-- 1: "N readings", 2: "M medications" -->
+    <string name="backup_summary">%1$s, %2$s</string>
+    <string name="restore_dialog_title">Replace your data with this backup?</string>
+    <!-- 1: what the file holds, 2: date of its newest reading, 3: what the app holds now -->
+    <string name="restore_dialog_body">The backup holds %1$s. Newest reading: %2$s.\n\nThe app holds %3$s now.\n\nThis replaces your current data with the backup. A safety copy of your current data is saved to Downloads/BPLogger_Backups first.</string>
+    <string name="restore_newest_none">none</string>
+    <string name="restore_dialog_replace">Replace</string>
+    <string name="restore_dialog_cancel">Cancel</string>
+    <!-- 1: the reason -->
+    <string name="restore_failed">Restore failed: %1$s Your data was not changed.</string>
+    <!-- 1: "N readings, M medications" -->
+    <string name="restore_done">Restored %1$s.</string>
+    <string name="notice_title_restored">Restore complete</string>
+    <string name="notice_title_restore_failed">Restore failed</string>
+    <string name="notice_title_recovered">Data recovered</string>
+    <string name="notice_title_damaged">Data file damaged</string>
+    <!-- 1: the backup file that was used -->
+    <string name="recovery_notice">Your data file was damaged, so the app put back the newest valid backup (%1$s). Readings added after that backup may be missing.</string>
+    <!-- 1: the name the damaged file was kept under -->
+    <string name="recovery_none_notice">Your data file was damaged and no valid backup was found, so the app started empty. The damaged file was kept on this phone as %1$s.</string>
+    <string name="recovery_none_unkept_notice">Your data file was damaged and no valid backup was found, so the app started empty. The damaged file could not be kept.</string>
+    <string name="notice_ok">OK</string>
+    <string name="backup_err_too_small">The file is empty or cut short.</string>
+    <string name="backup_err_not_database">This is not a database file.</string>
+    <string name="backup_err_corrupt">The file is damaged.</string>
+    <!-- 1: the file's schema version -->
+    <string name="backup_err_newer">The file comes from a newer version of the app (schema %1$s). Update the app first.</string>
+    <string name="backup_err_wrong_app">This is not a BP Logger backup.</string>
+    <string name="backup_err_no_data">The file holds no readings and no medications.</string>
+    <string name="backup_err_nothing">There is nothing to back up yet.</string>
+    <string name="backup_err_incomplete">The database stayed busy, so no complete copy could be made. Try again.</string>
+    <string name="backup_err_mismatch">The copy did not match your data, so it was discarded. Try again.</string>
+    <!-- 1: what went wrong -->
+    <string name="backup_err_safety">The safety copy of your current data could not be saved (%1$s).</string>
+    <string name="backup_err_swap">The backup could not be put in place.</string>
+    <!-- 1: what went wrong -->
+    <string name="backup_err_io">The file could not be read or written: %1$s.</string>
     <string name="export_csv_in_progress">Exporting CSV…</string>
     <plurals name="export_csv_done">
         <item quantity="one">CSV exported: %1$d record.</item>

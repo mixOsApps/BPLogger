@@ -41,7 +41,8 @@ class ViewModelFactory(
                 context.applicationContext,
                 settingsRepository,
                 bpRepository,
-                medicationRepository
+                medicationRepository,
+                (context.applicationContext as BpLoggerApplication).backupCoordinator
             ) as T
         }
         if (modelClass.isAssignableFrom(SyncViewModel::class.java)) {

@@ -127,3 +127,8 @@ Patch upgrades, not read: lifecycle 2.11.0 -> 2.11.1; mlkit 19.0.1 -> 19.0.2; go
 
 ## Not covered by the build
 A passing build only proves the code compiles and the unit tests pass. The release-notes section above is an AI summary: open the source of anything marked **used**, and run the app on the emulator (never the phone) before merging.
+## Follow-up (2026-12-23)
+- vico is the **stable 3.4.0** (the tool had picked `3.4.0-next.2`, a preview). Compose BOM is 2026.12.00, KSP 2.3.16, and `compileSdk { version = release(37) { minorApiLevel = 2 } }` (BOM needs 37.1 or later). `targetSdk` stays 37. No Kotlin code, schema, version, permission or dependency change.
+- Proven: `assembleDebug`, `testDebugUnitTest`, `assembleDebugAndroidTest` pass with no new warnings; app classes carry Kotlin `mv=[2,5,0]`; minified `assembleRelease` + `lintVitalRelease` pass; R8 reports no missing classes; the merged release manifest (permissions, services, receivers, providers, features) matches master 2.2.0.
+- Not changed: google-sheets `v4-rev20260213-2.0.0`; Maven Central has `v4-rev20261202-2.9.4`.
+- Emulator drills (Pixel_9, minified release, debug-key signed): update over 2.2.0 keeps readings, medications and settings; Trends chart (3 lines, axes, period change, new reading, rotation, empty state) matches master; camera preview and capture work (ML Kit "scanner downloading" message); CSV and PDF export hold all readings; Sync sign-in shows a message; widget opens the add dialog; reminder notification arrives; updater says up to date; back asks before exit; MigrationTest 5 of 5 pass. Known and unchanged by this upgrade: manual and auto backups copy only the main DB file without the WAL (audit §7), so a backup taken right after new readings contains no tables.

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <include domain="database" path="bp-database"/>
+    <include domain="database" path="bp-database-wal"/>
     <include domain="sharedpref" path="."/>
 </full-backup-content>

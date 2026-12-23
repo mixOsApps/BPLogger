@@ -30,6 +30,9 @@ interface MedicationDao {
     @Delete
     suspend fun delete(medication: Medication)
 
+    @Query("SELECT COUNT(*) FROM medications")
+    suspend fun getCount(): Int
+
     @Query("DELETE FROM medications WHERE id = :id")
     suspend fun deleteById(id: String)
 }

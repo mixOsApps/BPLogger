@@ -498,11 +498,44 @@ fun SettingsScreen(
 
         // ── Backup & Restore (Local) ─────────────────────────────
         val backupStatus by viewModel.backupStatus.collectAsState()
+        val backupBusy by viewModel.backupBusy.collectAsState()
+        val restorePrompt by viewModel.restorePrompt.collectAsState()
+        val backupIdle = !backupBusy && restorePrompt == null
+
+        restorePrompt?.let { prompt ->
+            val dateFormat = remember { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM) }
+            val newest = prompt.backup.newestMillis?.let { dateFormat.format(Date(it)) }
+                ?: stringResource(R.string.restore_newest_none)
+            AlertDialog(
+                onDismissRequest = { viewModel.cancelRestore() },
+                title = { Text(stringResource(R.string.restore_dialog_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.restore_dialog_body,
+                            viewModel.summary(prompt.backup.readings, prompt.backup.medications),
+                            newest,
+                            viewModel.summary(prompt.current.readings, prompt.current.medications)
+                        )
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.confirmRestore() }) {
+                        Text(stringResource(R.string.restore_dialog_replace))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.cancelRestore() }) {
+                        Text(stringResource(R.string.restore_dialog_cancel))
+                    }
+                }
+            )
+        }
 
         val importLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument()
         ) { uri ->
-            uri?.let { viewModel.importBackup(context, it) }
+            uri?.let { viewModel.importBackup(it) }
         }
 
         SettingsSection(
@@ -521,7 +554,8 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = { viewModel.backupToDownloads(context) },
+                    onClick = { viewModel.backupToDownloads() },
+                    enabled = backupIdle,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = accent)
                 ) {
@@ -531,6 +565,7 @@ fun SettingsScreen(
                 }
                 OutlinedButton(
                     onClick = { importLauncher.launch(arrayOf("application/octet-stream", "*/*")) },
+                    enabled = backupIdle,
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(Icons.Default.Download, null, modifier = Modifier.size(18.dp))

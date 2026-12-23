@@ -10,7 +10,6 @@ import com.bplogger.app.data.export.PdfExporter
 import com.bplogger.app.data.repository.BpRepository
 import com.bplogger.app.data.repository.MedicationRepository
 import com.bplogger.app.data.repository.SettingsRepository
-import com.bplogger.app.data.backup.BackupStore
 import com.bplogger.app.data.sync.GoogleSheetsManager
 import com.bplogger.app.data.sync.SyncStatusManager
 import com.bplogger.app.worker.BpReminderWorker
@@ -43,7 +42,9 @@ class SettingsViewModel(
     private val appContext: Context,
     private val repo: SettingsRepository,
     private val bpRepository: BpRepository,
-    private val medicationRepository: MedicationRepository? = null
+    private val medicationRepository: MedicationRepository? = null,
+    /** Backup and restore run in the application's scope, so they outlive this screen. */
+    private val coordinator: BackupCoordinator
 ) : ViewModel() {
 
     val settings = repo.settings.stateIn(
@@ -53,8 +54,11 @@ class SettingsViewModel(
     private val _restoreStatus = MutableStateFlow<RestoreStatus>(RestoreStatus.Idle)
     val restoreStatus: StateFlow<RestoreStatus> = _restoreStatus
 
-    private val _backupStatus = MutableStateFlow<BackupStatus>(BackupStatus.Idle)
-    val backupStatus: StateFlow<BackupStatus> = _backupStatus
+    /** One status card for backup, restore and exports; it lives in the coordinator. */
+    private val _backupStatus: MutableStateFlow<BackupStatus> get() = coordinator.status
+    val backupStatus: StateFlow<BackupStatus> get() = coordinator.status
+    val restorePrompt: StateFlow<RestorePrompt?> get() = coordinator.prompt
+    val backupBusy: StateFlow<Boolean> get() = coordinator.busy
 
     fun updateSystolicThreshold(v: Int) = viewModelScope.launch { repo.updateSystolicThreshold(v) }
     fun updateDiastolicThreshold(v: Int) = viewModelScope.launch { repo.updateDiastolicThreshold(v) }
@@ -142,47 +146,16 @@ class SettingsViewModel(
         _restoreStatus.value = RestoreStatus.Idle
     }
 
-    fun backupToDownloads(context: Context) {
-        viewModelScope.launch {
-            _backupStatus.value =
-                BackupStatus.InProgress(appContext.getString(R.string.backup_in_progress))
-            try {
-                val backupName = withContext(Dispatchers.IO) {
-                    val timestamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US)
-                        .format(java.util.Date())
-                    BackupStore.writeDatabaseBackup(context, "BPLogger_Backup_$timestamp.db")
-                }
-                _backupStatus.value = BackupStatus.Success(
-                    appContext.getString(R.string.backup_saved, backupName)
-                )
-            } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error(
-                    appContext.getString(R.string.backup_failed, e.message.orEmpty())
-                )
-            }
-        }
-    }
+    fun backupToDownloads() = coordinator.backupNow()
 
-    fun importBackup(context: Context, uri: Uri) {
-        viewModelScope.launch {
-            _backupStatus.value =
-                BackupStatus.InProgress(appContext.getString(R.string.backup_restoring))
-            try {
-                withContext(Dispatchers.IO) {
-                    val dbFile = context.getDatabasePath("bp-database")
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        dbFile.outputStream().use { output -> input.copyTo(output) }
-                    }
-                }
-                _backupStatus.value =
-                    BackupStatus.Success(appContext.getString(R.string.backup_restore_complete))
-            } catch (e: Exception) {
-                _backupStatus.value = BackupStatus.Error(
-                    appContext.getString(R.string.sync_error_restore_failed, e.message.orEmpty())
-                )
-            }
-        }
-    }
+    /** The owner picked a backup file: check it and show what it holds. */
+    fun importBackup(uri: Uri) = coordinator.checkFile(uri)
+
+    fun confirmRestore() = coordinator.confirmRestore()
+
+    fun cancelRestore() = coordinator.cancelRestore()
+
+    fun summary(readings: Int, medications: Int): String = coordinator.summary(readings, medications)
 
     fun clearBackupStatus() {
         _backupStatus.value = BackupStatus.Idle

@@ -179,6 +179,8 @@ fun BPLoggerApp(openAddRecord: Boolean = false, updateViewModel: UpdateViewModel
             dismissButton = { TextButton(onClick = { showExitDialog = false }) { Text(stringResource(R.string.exit_no)) } }
         )
     }
+    // What a restore or a corruption recovery did, shown once until the owner taps OK.
+    com.bplogger.app.ui.settings.BackupNoticeDialog(app.backupNotices)
     // The update dialogs show on every screen; hidden while the exit dialog is up so the two never stack.
     UpdateDialogs(updateViewModel, suppressed = showExitDialog)
     val viewModelFactory = ViewModelFactory(

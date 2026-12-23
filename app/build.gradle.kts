@@ -16,7 +16,7 @@ if (localPropertiesFile.exists()) {
 
 android {
     namespace = "com.bplogger.app"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     // Only register the release signing config when local.properties actually points at a
     // readable keystore, so clones/CI without the key can still run `assembleDebug` and `lint`.
@@ -38,8 +38,8 @@ android {
         applicationId = "com.bplogger.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "2.2.0"
+        versionCode = 17
+        versionName = "2.3.0"
         // -PtestVersionCode=99 builds the "newer" APK for the update drills; normal builds use the lines above.
         (project.findProperty("testVersionCode") as String?)?.toInt()?.let { versionCode = it }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
